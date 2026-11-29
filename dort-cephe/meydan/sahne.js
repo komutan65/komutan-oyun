@@ -1,7 +1,7 @@
 /* Büyük Harita — drawing the world: the far land as one light mesh, sharp ground near the player,
    lakes, forests drawn across the whole map (detailed near, simple far), castles, the closing ring. */
 import * as THREE from 'three';
-import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES} from './dunya.js?v=20261130a';
+import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES,ARENA} from './dunya.js?v=20261130b';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const S={};
 
@@ -11,12 +11,12 @@ export function placeSun(x,y,z){const sun=S.sun,tex=210/sun.shadow.mapSize.x;SP.
   SP.copy(SU).multiplyScalar(a).addScaledVector(SV,b).addScaledVector(SUN_D,c);sun.target.position.copy(SP);sun.position.copy(SP).addScaledVector(SUN_D,330);sun.target.updateMatrixWorld()}
 export function makeScene(cv,small){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.85:2));renderer.setSize(innerWidth,innerHeight,false);
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.6:2));renderer.setSize(innerWidth,innerHeight,false);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
   const scene=new THREE.Scene(),SKY=new THREE.Color('#c3d8e6');scene.background=SKY;scene.fog=new THREE.Fog(SKY,small?620:820,small?2300:2900);
   const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.5,3400);
   scene.add(new THREE.HemisphereLight('#dfeaff','#4f5f35',1.0));
-  const sun=new THREE.DirectionalLight('#fff0d6',2.5);sun.position.set(-120,180,90);sun.castShadow=true;const sz=2048;sun.shadow.mapSize.set(sz,sz);
+  const sun=new THREE.DirectionalLight('#fff0d6',2.5);sun.position.set(-120,180,90);sun.castShadow=true;const sz=small&&(navigator.deviceMemory||8)<=4?1024:small?1536:2048;sun.shadow.mapSize.set(sz,sz);
   const sc=sun.shadow.camera;sc.left=-105;sc.right=105;sc.top=105;sc.bottom=-105;sc.near=10;sc.far=700;sun.shadow.bias=-.0004;sun.shadow.normalBias=.32;scene.add(sun,sun.target);
   const fill=new THREE.DirectionalLight('#a9c0ff',.38);fill.position.set(120,60,-100);scene.add(fill);
   // sky dome with a soft sun and a few painted clouds
@@ -196,7 +196,7 @@ export function updateClutter(px,pz,t){const C=S.clutter;if(!C)return;const r=S.
     else if(w<.77&&f<FN){q.setFromAxisAngle(UP,v*6.28);m4.compose(vp.set(x,y,z),q,vs.setScalar(.8+u*.6));C.F.setMatrixAt(f,m4);C.F.setColorAt(f++,FLC[(h>>>5)%5])}
     else if(w>.985&&b<BN2){q.setFromAxisAngle(UP,u*6.28);m4.compose(vp.set(x,y-.06,z),q,vs.setScalar(.6+v*1.4));C.PB.setMatrixAt(b++,m4)}}
   vs.set(1,1,1);C.G.count=g;C.F.count=f;C.PB.count=b;for(const m of[C.G,C.F,C.PB]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
-const onCastle=(x,z)=>{for(const c of CASTLES)if(Math.abs(x-c.x)<CW+3&&Math.abs(z-c.z)<CW+3)return true;return false};
+const onCastle=(x,z)=>{for(const c of CASTLES)if(Math.abs(x-c.x)<CW+3&&Math.abs(z-c.z)<CW+3)return true;return Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.R+4};
 
 // ---------- castles ----------
 export const CW=16;     // half the width of a castle's walls

@@ -2,8 +2,8 @@
    hills, camps of tents round a smoking fire, and old rings of standing stones. Where they stand comes from the match seed.
    Every one of them is solid (you walk round, never through) and nothing grows inside them. */
 import * as THREE from 'three';
-import {HALF,height,slope,lakeK,edgeK,rng,CASTLES} from './dunya.js?v=20261130a';
-import {S,groundAt,merge,col,tbox,tcyl,seeThrough} from './sahne.js?v=20261130a';
+import {HALF,height,slope,lakeK,edgeK,rng,CASTLES,ARENA} from './dunya.js?v=20261130b';
+import {S,groundAt,merge,col,tbox,tcyl,seeThrough} from './sahne.js?v=20261130b';
 
 const box=(w,h,d,x,y,z,c,ry=0)=>{const g=new THREE.BoxGeometry(w,h,d);if(ry)g.rotateY(ry);g.translate(x,y,z);return col(g,c)};
 const cyl=(r1,r2,h,n,x,y,z,c)=>col(new THREE.CylinderGeometry(r1,r2,h,n).translate(x,y,z),c);
@@ -15,7 +15,7 @@ export function makeLandmarks(seed,avoid){
   for(const kind of Object.keys(want))for(let n=0;n<want[kind]&&guard<40000;){guard++;
     const x=(R()-.5)*(HALF*2-340),z=(R()-.5)*(HALF*2-340),h=height(x,z);
     if(h<3||h>85||slope(x,z)>(kind==='kamp'?.18:.26)||lakeK(x,z)>0||edgeK(x,z)>.02)continue;
-    if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<60))continue;if(avoid.some(o=>Math.hypot(o.x-x,o.z-z)<45))continue;if(out.some(o=>Math.hypot(o.x-x,o.z-z)<90))continue;
+    if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<60)||Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.R+30)continue;if(avoid.some(o=>Math.hypot(o.x-x,o.z-z)<45))continue;if(out.some(o=>Math.hypot(o.x-x,o.z-z)<90))continue;
     // windmills want a rise, watchtowers a view: prefer higher ground for them
     if((kind==='degirmen'||kind==='kule')&&h<12&&R()<.7)continue;
     out.push({x,z,kind,a:R()*6.283,segs:[],r:kind==='kamp'?11:kind==='tas'?9:kind==='degirmen'?5:4});n++}

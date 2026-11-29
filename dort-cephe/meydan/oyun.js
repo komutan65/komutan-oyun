@@ -3,13 +3,15 @@
    The empty castles can be taken. The ring closes in from all four edges of the map until one commander is left.
    Each screen runs its own army; the first player also runs the computer armies and the empty castles. */
 import * as THREE from 'three';
-import {HALF,smooth,rng,CASTLES} from './dunya.js?v=20261130a';
-import {FOC,castleFade,S,makeScene,makeGround,updateGround,makeNodes,updateNodes,nodesNear,clearNodes,makeClutter,updateClutter,makeCastles,castleLook,drawChests,makeZone,drawZone,makeFx,chips,drawChips,mapImage,groundAt,placeSun,CW,merge,col} from './sahne.js?v=20261130a';
-import {CHR,loadChr,chrPush,chrFlush,chrTime} from './karakter.js?v=20261130a';
-import {loadHorses} from './at.js?v=20261130a';
-import {_T,makeCannons,shellAdd,craterAdd,fireAdd,fires,cannonsTick,cannonsDraw,explodeFx,smokeAt,sparks} from './top.js?v=20261130a';
-import {makeLandmarks} from './yapi.js?v=20261130a';
-import {makeSites,makeSiteMeshes,drawSites,siteVia as viaSite,siteAt as siteAtP,CENTER_R,LVC,addTowerChests} from './hazine.js?v=20261130a';
+import {HALF,smooth,rng,CASTLES,places,ARENA} from './dunya.js?v=20261130b';
+const PLACES=places();
+import {FOC,castleFade,S,makeScene,makeGround,updateGround,makeNodes,updateNodes,nodesNear,clearNodes,makeClutter,updateClutter,makeCastles,castleLook,drawChests,makeZone,drawZone,makeFx,chips,drawChips,mapImage,groundAt,placeSun,CW,merge,col} from './sahne.js?v=20261130b';
+import {CHR,loadChr,chrPush,chrFlush,chrTime} from './karakter.js?v=20261130b';
+import {loadHorses} from './at.js?v=20261130b';
+import {_T,makeCannons,shellAdd,craterAdd,fireAdd,fires,cannonsTick,cannonsDraw,explodeFx,smokeAt,sparks} from './top.js?v=20261130b';
+import {makeArena} from './arena.js?v=20261130b';
+import {makeLandmarks} from './yapi.js?v=20261130b';
+import {makeSites,makeSiteMeshes,drawSites,siteVia as viaSite,siteAt as siteAtP,CENTER_R,LVC,addTowerChests} from './hazine.js?v=20261130b';
 const V=new URL(import.meta.url).searchParams.get('v')||'1';
 const {SES}=await import('../ses.js?v='+V);
 // no music on the big map: only the sounds of the field, louder the nearer they are
@@ -36,18 +38,19 @@ const PAL=['#c0392b','#e67e22','#f1c40f','#27ae60','#16a085','#2980b9','#8e44ad'
 const COATS=['#7a4524','#5a3018','#8f5a2e','#2b2420','#b9a48a','#6b4a33','#a06a3a','#ece6dc'].map(c=>new THREE.Color(c));
 const NAMES=['Ayaz','Bora','Kaan','Selim','Oğuz','Doruk','Arda','Deniz','Yiğit','Batu','Efe','Mert','Eren','Kerem','Toprak','Çınar','Atlas','Tuna','Alp','Tarık','Poyraz','Sarp','Umut','Rüzgar'];
 // the ring: it stands still for four minutes, then closes in from all four edges, step by step, the same for everyone
-const ZS=[[240,60,760,2],[70,50,520,3],[60,45,330,5],[50,40,180,8],[40,35,80,12],[40,40,0,16]];
+const ZS=[[240,60,760,2],[70,50,520,3],[60,45,330,5],[50,40,180,8],[40,35,90,12],[40,40,46,16]];     // it never closes past the arena's sand: the last fight is in there
 // where the ring ends is drawn from the match seed: somewhere on dry land within 520 m of the middle, never the same twice.
 // Each smaller square stays inside the last one, its middle sliding from the centre of the map towards that spot
 const Z0=HALF-30;
 function zoneMk(h,d,wait,shr,next){const k=1-h/Z0,nk=1-next/Z0;return{h,d,wait,shr,next,cx:ZEND.x*k,cz:ZEND.z*k,ncx:ZEND.x*nk,ncz:ZEND.z*nk,r:Math.min(h*.3,70)}}
-function zoneAt(t){let h=Z0,tt=t-SETUP_T,d=0;for(const[w,s,r,dmg]of ZS){if(tt<w)return zoneMk(h,d,w-tt,false,r);tt-=w;if(tt<s)return zoneMk(lerp(h,r,smooth(0,1,tt/s)),dmg,s-tt,true,r);tt-=s;h=r;d=dmg}return zoneMk(0,16,0,false,0)}
+function zoneAt(t){let h=Z0,tt=t-SETUP_T,d=0;for(const[w,s,r,dmg]of ZS){if(tt<w)return zoneMk(h,d,w-tt,false,r);tt-=w;if(tt<s)return zoneMk(lerp(h,r,smooth(0,1,tt/s)),dmg,s-tt,true,r);tt-=s;h=r;d=dmg}return zoneMk(46,16,0,false,46)}
 // outside the ring (a rounded square), or within m metres of its edge
 function outside(x,z,Z,m=0){const h=Z.h-m;if(h<=0)return true;const dx=Math.abs(x-Z.cx),dz=Math.abs(z-Z.cz);if(dx>h||dz>h)return true;const r=Math.min(Z.r,h),qx=dx-(h-r),qz=dz-(h-r);return qx>0&&qz>0&&qx*qx+qz*qz>r*r}
 
 // ---------- match setup ----------
 const seed=(A.seed>>>0)||((Math.random()*4294967295)>>>0),R=rng(seed);let T0=A.t0||Date.now()+1500;
-const ZEND=(()=>{const r=rng((seed^0x2077)>>>0);for(let i=0;i<400;i++){const a=r()*6.283,d=Math.sqrt(r())*520,x=Math.cos(a)*d,z=Math.sin(a)*d;if(groundAt(x,z)>2.5)return{x,z}}return{x:0,z:0}})();
+// the ring closes on the Great Arena: that is where the last commanders meet
+const ZEND={x:ARENA.x,z:ARENA.z};
 const gtime=()=>(Date.now()-T0)/1000;
 const humans=(A.players||[{id:'ben',name:TL('Sen','You')}]).filter(p=>p&&!p.bot).slice(0,20);
 const PL=[];
@@ -89,7 +92,7 @@ html,body,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout
 #mGrp{position:absolute;right:${SMALL?102:140}px;bottom:calc(${SMALL?110:144}px + env(safe-area-inset-bottom,0px));display:flex;gap:4px}#mGrp button{height:${SMALL?30:34}px;min-width:${SMALL?36:42}px;font-size:${SMALL?11.5:13}px!important;padding:1px 5px}#mGrp button small{font-size:10px;margin-left:3px;opacity:.8}
 #mCmd button{height:${SMALL?42:46}px;font-size:${SMALL?10.5:12}px!important;padding:2px;line-height:1.1}#mCmd button b{display:block;font-size:16px}
 #mSide{position:absolute;right:${SMALL?14:34}px;bottom:calc(${SMALL?108:146}px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
-#mSide button{width:${SMALL?52:58}px;height:${SMALL?46:50}px;font-size:${SMALL?11:12}px!important;padding:1px;line-height:1.1}#mSide button b{display:block;font-size:18px}
+#mSide button{width:${SMALL?52:58}px;height:${SMALL?46:50}px;font-size:${SMALL?11:12}px!important;padding:1px;line-height:1.1}#mSide button b{display:block;font-size:18px}#mSide button.pulse{border-color:#ffd36a!important;animation:mpul 1.3s ease-in-out infinite}@keyframes mpul{50%{box-shadow:0 0 0 5px rgba(255,211,106,.35)}}
 #mGold{position:absolute;left:10px;top:calc(${SMALL?112:84}px + env(safe-area-inset-top,0px));background:rgba(12,16,22,.62);border-radius:10px;padding:4px 10px;font-size:15px}
 :root{--sab:env(safe-area-inset-bottom,0px)}#mJoyH{position:absolute;left:${SMALL?78:96}px;bottom:calc(${SMALL?78:96}px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;border:2px dashed rgba(255,255,255,.28);background:rgba(0,0,0,.08);transform:translate(-50%,50%)}
 #mJoy{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none;transform:translate(-50%,-50%)}
@@ -117,7 +120,7 @@ html,body,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout
 #mMenu{position:absolute;left:${SMALL?96:10}px;top:calc(${SMALL?112:118}px + env(safe-area-inset-top,0px));padding:5px 10px;font-size:13px!important}
 .mLab{position:absolute;transform:translate(-50%,-100%);font-size:12px;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 3px #000;text-align:center;line-height:1.15}
 .mLab i{display:block;margin:2px auto 0;width:46px;height:4px;background:#3a1d1d;border-radius:2px;overflow:hidden}.mLab i b{display:block;height:100%;background:#e05a3a}
-.mLab.c{font-size:13px;font-weight:700}
+.mLab.c{font-size:13px;font-weight:700}.mLab span[data-o]:not([data-o=''])::after{content:attr(data-o);display:block;font-size:10.5px;font-weight:400;color:#f2ead8;opacity:.9}.mLab.pl{font:italic 600 14px Georgia,serif;color:#fff3d6;opacity:.85}
 .mNum{position:absolute;transform:translate(-50%,-50%);font:800 17px Georgia,serif;text-shadow:0 2px 3px #000,0 0 4px #000;pointer-events:none}
 #mGuide{position:absolute;left:10px;top:calc(${SMALL?150:156}px + env(safe-area-inset-top,0px));width:min(46vw,215px);background:rgba(12,16,22,.78);border:1px solid #c9b07a;border-radius:10px;padding:6px 26px 6px 9px;font-size:${SMALL?12:13}px;line-height:1.3;display:none;pointer-events:auto}
 #mGuide b{display:block;color:#ffd98a;font-size:${SMALL?11:12}px;margin-bottom:2px}#mGuide em{font-style:normal;color:#9fe08a}#mGuide button{position:absolute;right:3px;top:3px;padding:0 6px!important;font-size:12px!important;background:none!important;border:0!important;box-shadow:none!important;color:#ccc}
@@ -133,7 +136,7 @@ const UI=document.createElement('div');UI.id='mdn';UI.innerHTML=`<div id="mOut">
 <div id="mJoyH"></div><div id="mJoy"><i></i></div><button id="mAct">⚔️</button>
 <div id="mGrp"><button data-g="0">${TL('Tümü','All')}<small></small></button><button data-g="1">I<small></small></button><button data-g="2">II<small></small></button><button data-g="3">III<small></small></button></div>
 <div id="mCmd"><button data-m="takip"><b>👣</b>${TL('Takip','Follow')}</button><button data-m="hucum"><b>⚔️</b>${TL('Hücum','Charge')}</button><button data-m="pusu"><b>🌲</b>${TL('Pusu','Ambush')}</button><button data-m="bekle"><b>✋</b>${TL('Bekle','Hold')}</button><button data-m="kale"><b>🏰</b>${TL('Kaleye','Castle')}</button></div>
-<div id="mSide"><button id="mTow" style="display:none"><b>💣</b><span>${TL('Bağla','Hitch')}</span></button><button id="mRide"><b>🐎</b><span>${TL('Bin','Mount')}</span></button><button id="mShop"><b>🔨</b>${TL('Kale','Castle')}</button><button id="mArmyB"><b>🐎</b>${TL('Ordu','Army')}</button></div>
+<div id="mSide"><button id="mTow" style="display:none"><b>💣</b><span>${TL('Bağla','Hitch')}</span></button><button id="mRide"><b>🐎</b><span>${TL('Bin','Mount')}</span></button><button id="mShop"><b>🔨</b>${TL('Kale','Castle')}</button><button id="mArmyB"><b>🐎</b>${TL('Ordu','Army')}</button><button id="mDuel" style="display:none"><b>⚔️</b>${TL('Arena','Arena')}</button><button id="mEye"><b>👁️</b><span>${TL('Bölük','Squad')}</span></button></div>
 <button id="mMenu">☰</button><div id="mTip"></div><div id="mGuide"><b></b><span></span><button>✕</button></div><div id="mGArr"><svg viewBox="0 0 44 44"><path d="M22 3 L38 36 L22 28 L6 36 Z" fill="#ffd36a" stroke="#3a2a08" stroke-width="2"/></svg><span></span></div>`;
 document.body.append(UI);
 let tipT=0;function tip(m,s=3){const e=$('mTip');e.textContent='';String(m).split('{au}').forEach((t,i)=>{if(i){const c=document.createElement('i');c.className='au';e.append(c)}e.append(t)});e.style.opacity=1;tipT=s}
@@ -142,7 +145,7 @@ function feed(m){const f=$('mFeed'),d=document.createElement('div');d.textConten
 // ---------- the world ----------
 const cv=$('game');cv.style.display='block';
 makeScene(cv,SMALL);const {renderer,scene,camera,sun}=S;
-makeGround();makeNodes();makeCastles();makeZone();makeFx();makeClutter();makeCannons();
+makeGround();makeNodes();makeCastles();makeArena();makeZone();makeFx();makeClutter();makeCannons();
 // the weapon caches: where they stand and what they hold comes from this match's seed, so it changes every match
 const SITES=makeSites(seed),WR=rng((seed^0x77aa)>>>0);
 const LMK=makeLandmarks(seed,SITES);for(const f of LMK.fires)fireAdd(f.x,f.z,1e7,.7);
@@ -183,16 +186,21 @@ function spawnArmy(p){const Cc=S.castles[p.home];if(!Cc)return;p.units=[];const 
 function mkHorse(p,i,x,z,a){return{i,x,z,a,y:groundAt(x,z),rider:null,want:null,mv:0,ph:Math.random(),coat:COATS[(p.ix*7+i)%COATS.length]}}
 function mount(p,u,h){if(!u||!h)return;h.rider=u.k;h.want=null;u.horse=true;u.hi=h.i;u.wantH=null;u.mhp+=HORSE_HP;u.hp+=HORSE_HP;u.coat=h.coat;if(started)snd('kisne2',u.x,u.z,40,.7)}
 function dismount(p,u){const h=p.hs.find(o=>o.rider===u.k);u.horse=false;u.hi=null;u.mhp-=HORSE_HP;u.hp=Math.max(1,Math.min(u.hp,u.mhp));if(h){h.rider=null;h.x=u.x+Math.cos(u.a)*1.7;h.z=u.z-Math.sin(u.a)*1.7;h.a=u.a;h.rest=gtime()+3}}
-function foeHorse(p,x,z,r){let best=null,bd=r;for(const q of PL){if(q===p)continue;for(const h of q.hs){if(h.rider!=null||h.want!=null||h.call!=null)continue;const d=Math.hypot(h.x-x,h.z-z);if(d<bd){bd=d;best={h,q}}}}return best}
+const tied=(q,h)=>q.castles.some(k=>!CS[k].ruined&&Math.abs(CASTLES[k].x-h.x)<CW+2&&Math.abs(CASTLES[k].z-h.z)<CW+2);
+function foeHorse(p,x,z,r){let best=null,bd=r;for(const q of PL){if(q===p)continue;for(const h of q.hs){if(h.rider!=null||h.want!=null||h.call!=null||tied(q,h))continue;const d=Math.hypot(h.x-x,h.z-z);if(d<bd){bd=d;best={h,q}}}}return best}
 function stealHorse(p,q,h){const k=q.hs.indexOf(h);if(k>=0)q.hs.splice(k,1);const old=h.i;let i=0;while(p.hs.some(o=>o.i===i))i++;h.i=i;h.tx=h.tz=null;p.hs.push(h);send('steal',{p:q.ix,i:old,by:p.ix})}
 function freeHorse(p,x,z,r){let best=null,bd=r;for(const h of p.hs){if(h.rider!=null||h.want!=null||h.call!=null)continue;const d=Math.hypot(h.x-x,h.z-z);if(d<bd){bd=d;best=h}}return best}
-function horseTick(p,dt){const C=p.home!=null&&!CS[p.home].ruined?S.castles[p.home]:null;
+function horseTick(p,dt){const C0=p.home!=null&&!CS[p.home].ruined?S.castles[p.home]:null;
   for(const h of p.hs){if(h.rider!=null){const r=p.units.find(o=>o.k===h.rider);if(!r||r.dead||!r.horse){h.rider=null;h.rest=gtime()+2}else{h.x=r.x;h.z=r.z;h.a=r.a;h.y=r.y;h.mv=r.mv;continue}}
     h.mv=0;
     // a called horse gallops to the commander and he swings up into the saddle
     if(h.call!=null){const w=p.units.find(o=>o.k===h.call);if(!w||w.dead||w.horse){h.call=null}else{const g=siteVia(h,viaGate(h,{x:w.x,z:w.z})),dx=g.x-h.x,dz=g.z-h.z,d=Math.hypot(dx,dz);if(Math.hypot(w.x-h.x,w.z-h.z)<2.4){h.call=null;mount(p,w,h);if(p===ME)tip(TL('Atına bindin','Mounted'),1.2);continue}
       const st=Math.min(d,11*dt),ox=h.x,oz=h.z;h.x+=dx/d*st;h.z+=dz/d*st;h.a+=angD(h.a,Math.atan2(dx,dz))*Math.min(1,dt*6);collide(h,.9);h.mv=Math.hypot(h.x-ox,h.z-oz)/dt;h.y=groundAt(h.x,h.z);continue}}
-    if(h.want!=null){const w=p.units.find(o=>o.k===h.want);if(!w||w.dead||w.wantH!==h.i)h.want=null;continue}if(!C||gtime()<(h.rest||0))continue;
+    if(h.want!=null){const w=p.units.find(o=>o.k===h.want);if(!w||w.dead||w.wantH!==h.i)h.want=null;continue}
+    const C=h.st!=null&&CS[h.st].owner===p.ix&&!CS[h.st].ruined?S.castles[h.st]:C0;
+    if(!tied(p,h)){let run=null;for(const q of PL){if(q===p||q.out)continue;for(const o of q.units){if(o.dead||o.mv<3.6)continue;const d=Math.hypot(o.x-h.x,o.z-h.z);if(d<10){run=o;break}}if(run)break}
+      if(run){h.flee=gtime()+2.2;h.fx=h.x-run.x;h.fz=h.z-run.z}if(h.flee>gtime()){const l=Math.hypot(h.fx,h.fz)||1,ox=h.x,oz=h.z;h.x+=h.fx/l*9*dt;h.z+=h.fz/l*9*dt;h.a+=angD(h.a,Math.atan2(h.fx,h.fz))*Math.min(1,dt*6);collide(h,.9);h.mv=Math.hypot(h.x-ox,h.z-oz)/dt;h.y=groundAt(h.x,h.z);continue}}
+    if(!C||gtime()<(h.rest||0))continue;
     const sl=C.stable[h.i%10],g=viaGate(h,{x:sl.x,z:sl.z}),dx=g.x-h.x,dz=g.z-h.z,d=Math.hypot(dx,dz);if(d>.6){const st=Math.min(d,3.4*dt);const ox=h.x,oz=h.z;h.x+=dx/d*st;h.z+=dz/d*st;h.a+=angD(h.a,Math.atan2(dx,dz))*Math.min(1,dt*5);collide(h,.9);h.mv=Math.hypot(h.x-ox,h.z-oz)/dt}else h.a+=angD(h.a,sl.a)*Math.min(1,dt*2);h.y=groundAt(h.x,h.z)}}
 const unitById=id=>{const p=PL[Math.floor(id/64)];return p&&p.units.find(u=>u.id===id)};
 
@@ -203,6 +211,7 @@ function collide(u,R0){
   for(const c of S.castles){if(Math.abs(c.x-u.x)>CW+8||Math.abs(c.z-u.z)>CW+8)continue;const rn=CS[c.k].ruined;for(const s of c.segs){if(rn&&s[5])continue;segPush(u,s[0],s[1],s[2],s[3],s[4]+R0)}if(rn)for(const s of c.rsegs)segPush(u,s[0],s[1],s[2],s[3],s[4]+R0)}
   for(const o of SITES){if(!o.segs.length||Math.abs(o.x-u.x)>13||Math.abs(o.z-u.z)>13)continue;for(const s of o.segs)segPush(u,s[0],s[1],s[2],s[3],s[4]+R0)}
   for(const o of LMK.list){if(Math.abs(o.x-u.x)>o.r+4||Math.abs(o.z-u.z)>o.r+4)continue;for(const s of o.segs)segPush(u,s[0],s[1],s[2],s[3],s[4]+R0)}
+  if(ARENA.segs&&Math.abs(u.x-ARENA.x)<ARENA.R+8&&Math.abs(u.z-ARENA.z)<ARENA.R+8){const d=Math.hypot(u.x-ARENA.x,u.z-ARENA.z);if(d>ARENA.r-4&&d<ARENA.R+6)for(const s of ARENA.segs)segPush(u,s[0],s[1],s[2],s[3],s[4]+R0)}
   const b=HALF-40;u.x=clamp(u.x,-b,b);u.z=clamp(u.z,-b,b)}
 
 // ---------- network ----------
@@ -216,7 +225,10 @@ if(!solo){try{NET.ch=A.sb.channel('mdn-'+A.room,{config:{broadcast:{self:false}}
   on('dr',m=>{const id=+m.i;if(!drops.some(d=>d.id===id))drops.push({id,x:+m.x,z:+m.z,lv:clamp(m.lv|0,1,10),t:0,k:m.k==='a'?'a':'k'})});on('dp',m=>{const k=drops.findIndex(d=>d.id===+m.i);if(k>=0)drops.splice(k,1)});
   on('cap',m=>{const p=PL[m.o];if(p&&CS[m.c]&&CS[m.c].owner!==m.o)takeCastle(+m.c,p)});
   on('cr',m=>{ruin(+m.c,PL[m.by]||null)});on('ah',m=>{const c=CS[m.c];if(c&&castleLocal(c))hurtArcher(m.c,m.i|0,+m.d||0,PL[m.by]||null)});on('ad',m=>{const c=CS[m.c];if(c&&c.ah)c.ah[m.i|0]=0});on('ar',m=>{const c=CS[m.c];if(c&&c.ah)c.ah[m.i|0]=ARCH_HP});on('f',m=>{bolts.push({x:+m.x,y:+m.y,z:+m.z,dx:+m.dx,dz:+m.dz,dy:+m.dy,t:0,vis:true})});on('out',m=>{const p=PL[m.p];if(p&&!p.local)eliminate(p)});
-  on('rq',()=>{if(iAmHost()&&started)send('sy',worldSync())});on('sy',m=>{if(REJ&&!REJ.synced)applySync(m)});
+  on('rq',()=>{if(iAmHost()&&started)send('sy',worldSync())});
+  on('dv',m=>{const a=PL[m.a],b=PL[m.b];if(!a||!b||DUEL)return;if(b===ME)duelInvite(a,!!m.army);else if(b.bot&&iAmHost())setTimeout(()=>{if(DUEL)return;if(Math.random()<.75){send('dd',{a:a.ix,b:b.ix,army:!!m.army});startDuel(a.ix,b.ix,!!m.army)}else send('dr',{a:a.ix,b:b.ix,ok:0})},1500)});
+  on('dr',m=>{if(m.a===ME.ix&&!m.ok)tip(TL(`${PL[m.b].name} düelloyu kabul etmedi`,`${PL[m.b].name} declined the duel`),2.5)});
+  on('dd',m=>{if(PL[m.a]&&PL[m.b])startDuel(m.a|0,m.b|0,!!m.army)});on('dx',m=>{if(DUEL&&PL[m.l])duelOver(PL[m.l],true)});on('sy',m=>{if(REJ&&!REJ.synced)applySync(m)});
   NET.ch.subscribe(s=>{if(s==='SUBSCRIBED')NET.on=true})}catch(e){console.warn(e)}}
 const send=(ev,payload)=>{if(NET.on)try{NET.ch.send({type:'broadcast',event:ev,payload})}catch(e){}};
 // ---------- dropping out and coming back ----------
@@ -243,7 +255,7 @@ function restoreMe(st){ME.gold=+st.gold||0;if(Array.isArray(st.lv))[ME.lv.s,ME.l
     if(r[5]&&r[10]>=0){const h=ME.hs.find(o=>o.i===r[10]);if(h){h.rider=u.k;u.horse=true;u.hi=h.i;u.coat=h.coat}else{u.mhp=Math.max(1,u.mhp-HORSE_HP);u.hp=Math.min(u.hp,u.mhp)}}else if(r[5]){u.mhp=Math.max(1,u.mhp-HORSE_HP);u.hp=Math.min(u.hp,u.mhp)}return u}).sort((a,b)=>a.k-b.k);
   ME.guns=(st.gn||[]).map(r=>{const g=mkGun(ME,r[0],r[1],r[2],r[3],r[5]||1);g.hp=r[4];return g});
   if(ME.units[0]&&ME.units[0].dead)ME.respawn=gtime()+(+st.resp||5)}
-function packPlayer(p){const u=[];for(const o of p.units)u.push([o.k,+o.x.toFixed(1),+o.z.toFixed(1),+o.a.toFixed(2),Math.round(o.hp),o.mhp,(o.horse?1:0)|(o.dead?4:0)|(o.act?8:0)|(o.mv>.6?16:0)|(o.hid?32:0)|(aiming(o)?64:0),o.wl||1,o.bl||1]);
+function packPlayer(p){const u=[];for(const o of p.units)u.push([o.k,+o.x.toFixed(1),+o.z.toFixed(1),+o.a.toFixed(2),Math.round(o.hp),o.mhp,(o.horse?1:0)|(o.dead?4:0)|(o.act?8:0)|(o.mv>.6?16:0)|(o.hid?32:0)|(aiming(o)?64:0)|(o.mv>3.6?128:0),o.wl||1,o.bl||1]);
   return{p:p.ix,c:p.cmd,g:Math.round(p.gold),lv:[p.lv.s,p.lv.z,p.lv.k],u,ci:p.colI,k:p.kills,h:p.home,hs:p.hs.map(o=>[o.i,+o.x.toFixed(1),+o.z.toFixed(1),+o.a.toFixed(2),o.rider??-1,o.mv>.5?1:0]),gn:p.guns.map(g=>[g.i,+g.x.toFixed(1),+g.z.toFixed(1),+g.a.toFixed(2),Math.round(g.hp),g.hx!=null?+g.hx.toFixed(1):null,g.hz!=null?+g.hz.toFixed(1):null]),cs:p.castles.map(k=>[k,Math.round(CS[k].hp)])}}
 function netTick(fast){if(!NET.on)return;const ps=[];for(const p of PL)if(p.local&&(!p.bot||fast))ps.push(packPlayer(p));if(iAmHost()&&fast)ps.push({p:-1,cs:CS.filter(c=>c.owner==null).map(c=>[c.k,Math.round(c.hp)])});if(ps.length)send('s',{ps})}
 function onState(m){for(const s of m.ps||[]){if(s.p===-1){for(const[k,hp]of s.cs||[])if(CS[k]&&!castleLocal(CS[k]))CS[k].hp=hp;continue}
@@ -253,8 +265,32 @@ function onState(m){for(const s of m.ps||[]){if(s.p===-1){for(const[k,hp]of s.cs
   if(s.h!=null&&p.home==null)p.home=s.h;for(const[k,hp]of s.cs||[])if(CS[k]&&CS[k].owner===p.ix)CS[k].hp=hp;
   for(const r of s.u||[]){let u=p.units.find(o=>o.k===r[0]);if(!u){u=newUnit(p,r[0],'kilic',!!(r[6]&1),r[1],r[2]);p.units.push(u)}
     u.tx=r[1];u.tz=r[2];u.ta=r[3];u.hp=r[4];u.mhp=r[5];u.horse=!!(r[6]&1);u.w=r[0]?'kilic':null;if(r[6]&4&&!u.dead){u.dead=true;u.dieT=gtime()}else if(!(r[6]&4))u.dead=false;
-    if(r[6]&8&&!u.act)u.act={t:0,dur:.6,remote:true,v:(u.sw=(u.sw|0)^1)};u.rmv=!!(r[6]&16);u.hid=!!(r[6]&32);u.wl=r[7]||1;u.bl=r[8]||1;if(r[6]&64)u.rngT=gtime()}}}
+    if(r[6]&8&&!u.act)u.act={t:0,dur:.6,remote:true,v:(u.sw=(u.sw|0)^1)};u.rmv=!!(r[6]&16);u.rfast=!!(r[6]&128);u.hid=!!(r[6]&32);u.wl=r[7]||1;u.bl=r[8]||1;u.rngT=r[6]&64?gtime():-9}}}
 
+// ---------- the Great Arena: when few commanders are left, they can call each other out to a duel there ----------
+// one duel at a time. Commander alone, or commander with his army. Whoever loses the duel is out of the match; the winner takes 250 gold
+let DUEL=null;const inDuel=p=>DUEL&&(p.ix===DUEL.a||p.ix===DUEL.b);
+const duelOk=()=>started&&!DUEL&&alivePlayers().length<=4&&alivePlayers().length>=2;
+function botDuel(){const al=alivePlayers(),bots=al.filter(p=>p.bot&&p.local&&p.units[0]&&!p.units[0].dead);if(!bots.length)return;const a=bots[Math.floor(Math.random()*bots.length)],others=al.filter(p=>p!==a&&p.units[0]&&!p.units[0].dead);if(!others.length)return;const b=others[Math.floor(Math.random()*others.length)],army=Math.random()<.5;
+  if(b.bot){send('dd',{a:a.ix,b:b.ix,army});startDuel(a.ix,b.ix,army)}else if(b===ME)duelInvite(a,army);else send('dv',{a:a.ix,b:b.ix,army})}
+function openDuel(){if(!duelOk()){tip(TL('Arena, en çok 4 komutan kalınca açılır','The arena opens when 4 or fewer commanders are left'),2.5);return}const c=ME.units[0];if(!c||c.dead){tip(TL('Önce komutanın dirilsin','Wait for your commander to rise'),2);return}
+  const pn=mkPanel(`<h2>⚔️ ${TL('Arenaya meydan oku','Call out to the Arena')}</h2><p>${TL('Rakibini ve savaş şeklini seç. Kabul ederse ikiniz de arenaya geçersiniz; kaybeden oyundan çıkar, kazanan 250 altın alır.','Pick your rival and how you fight. If they accept, you both go to the arena; the loser is out of the match, the winner takes 250 gold.')}</p><div id="mDv"></div><button class="go" id="mX">${TL('Kapat','Close')}</button>`);pn.querySelector('#mX').onclick=closePanel;
+  const box=pn.querySelector('#mDv');for(const q of alivePlayers()){if(q===ME)continue;const c2=q.units[0],sol=q.units.filter(o=>o.k>0&&!o.dead).length;const row=document.createElement('div');row.className='mShop';row.style.gridTemplateColumns='1.3fr 1fr 1fr';
+    row.innerHTML=`<div style="text-align:left;align-self:center;font-weight:700;color:#${q.col.getHexString()}">${q.name}<small style="display:block;color:#cbb98e;font-weight:400">👥${sol} · ${q.castles.length}🏰</small></div>`;
+    for(const[army,ic,t]of[[false,'👑','Teke tek'],[true,'⚔️','Ordularla']]){const b=document.createElement('button');b.className='mCard ok';b.style.minHeight='64px';b.innerHTML=`<span class="ic" style="font-size:22px">${ic}</span><b>${TL(t,army?'With armies':'One on one')}</b>`;b.disabled=!c2||c2.dead;
+      b.onclick=()=>{closePanel();if(!duelOk())return;tip(TL(`${q.name} arenaya çağrıldı, cevap bekleniyor…`,`${q.name} called to the arena, waiting…`),3);if(q.bot&&q.local){setTimeout(()=>{if(DUEL)return;if(Math.random()<.75){send('dd',{a:ME.ix,b:q.ix,army});startDuel(ME.ix,q.ix,army)}else tip(TL(`${q.name} düelloyu kabul etmedi`,`${q.name} declined`),2.5)},1500)}else send('dv',{a:ME.ix,b:q.ix,army})};row.append(b)}
+    box.append(row)}}
+function duelInvite(a,army){const pn=mkPanel(`<h2>⚔️ ${TL('Arena çağrısı!','A challenge!')}</h2><p>${TL(`${a.name} seni arenada ${army?'ordularınızla':'teke tek'} düelloya çağırıyor. Kaybeden oyundan çıkar, kazanan 250 altın alır.`,`${a.name} calls you out to the arena, ${army?'armies and all':'one on one'}. The loser is out; the winner takes 250 gold.`)}</p><div class="mShop" style="grid-template-columns:1fr 1fr"><button class="mCard ok" id="mDy"><span class="ic">✅</span><b>${TL('Kabul','Accept')}</b></button><button class="mCard" id="mDn"><span class="ic">✖️</span><b>${TL('Reddet','Decline')}</b></button></div>`);
+  const t0=gtime();pn.querySelector('#mDy').onclick=()=>{closePanel();if(DUEL)return;send('dd',{a:a.ix,b:ME.ix,army});startDuel(a.ix,ME.ix,army)};pn.querySelector('#mDn').onclick=()=>{closePanel();send('dr',{a:a.ix,b:ME.ix,ok:0})};
+  panel.draw=()=>{if(gtime()-t0>20){closePanel();send('dr',{a:a.ix,b:ME.ix,ok:0})}}}
+// both duellists (and their armies, if so agreed) are brought into the arena by their own screens, at either end of the sand
+function startDuel(a,b,army){if(DUEL)return;DUEL={a,b,army,t0:gtime()};const A0=PL[a],B0=PL[b];feed(TL(`⚔️ ARENA: ${A0.name} - ${B0.name}${army?' (ordularla)':' (teke tek)'}`,`⚔️ ARENA: ${A0.name} vs ${B0.name}${army?' (armies)':' (one on one)'}`));
+  [[A0,0],[B0,1]].forEach(([p,i])=>{if(!p.local)return;const sp=ARENA.spots[i],c=p.units[0];if(!c)return;c.dead=false;c.hp=c.mhp;c.x=sp.x;c.z=sp.z;c.a=sp.a;c.y=groundAt(c.x,c.z);c.act=null;p.respawn=0;c.tx=c.tz=null;
+    p.units.forEach((u,k)=>{if(u.k===0||u.dead)return;if(army){const o=slotPos(u,sp.x,sp.z,sp.a,k-1);u.x=o.x;u.z=o.z;u.y=groundAt(u.x,u.z);u.tame=null;u.wantH=null}});
+    if(p.G){for(let g=1;g<=3;g++)p.G[g]=army?{mode:'takip',goal:null}:{mode:'bekle',goal:null};if(p===ME)syncCmd()}
+    if(p===ME){closePanel();tip(TL('⚔️ Arenadasın! Rakibini yen.','⚔️ You are in the arena! Beat your rival.'),3);cy=sp.a+Math.PI}})}
+function duelOver(loser,remote){if(!DUEL)return;const w=PL[loser.ix===DUEL.a?DUEL.b:DUEL.a];DUEL=null;feed(TL(`🏆 Arena: ${w.name} kazandı, ${loser.name} elendi`,`🏆 Arena: ${w.name} won, ${loser.name} is out`));
+  if(w.local){w.gold+=250;if(w===ME)tip(TL('🏆 Düelloyu kazandın! +250 {au}','🏆 You won the duel! +250 {au}'),3.5)}if(loser.local&&!loser.out)eliminate(loser);if(!remote)send('dx',{l:loser.ix})}
 // ---------- castles: claiming, owning, taking, ruining ----------
 function setOwner(k,o){const c=CS[k];const was=c.owner;if(was!==o)c.ah=[ARCH_HP,ARCH_HP,ARCH_HP,ARCH_HP];if(was!=null)PL[was].castles=PL[was].castles.filter(x=>x!==k);c.owner=o;if(o!=null){const p=PL[o];if(!p.castles.includes(k))p.castles.push(k)}
   castleLook(k,o==null?new THREE.Color('#d8d2c4'):PL[o].col,c.ruined)}
@@ -275,7 +311,7 @@ function captureTick(p,dt){const u=p.units[0];if(!u||u.dead)return;let k=-1;for(
   if(def){if(c.cap&&c.cap.by===p.ix)c.cap.t=Math.max(0,c.cap.t-dt);return}
   if(!c.cap||c.cap.by!==p.ix)c.cap={by:p.ix,t:0};p.capK=k;c.cap.t+=dt;
   if(c.cap.t>=CAP_T){c.cap=null;p.capK=null;takeCastle(k,p);send('cap',{c:k,o:p.ix})}}
-function takeCastle(k,p){const c=CS[k],was=c.owner;setOwner(k,p.ix);c.hp=Math.max(c.hp,c.mhp*.5);if(was!=null){const o=PL[was];if(o.home===k)o.home=o.castles[0]??null;if(o===ME)tip(TL('Kaleni kaybettin!','You lost a castle!'),4)}
+function takeCastle(k,p){const c=CS[k],was=c.owner;if(was!=null&&was!==p.ix){const o=PL[was],C=CASTLES[k];for(const h of o.hs.slice()){if(h.rider!=null||Math.abs(h.x-C.x)>CW+2||Math.abs(h.z-C.z)>CW+2)continue;o.hs.splice(o.hs.indexOf(h),1);let i=0;while(p.hs.some(x=>x.i===i))i++;if(p.hs.length>=MAXH+4)continue;h.i=i;h.st=k;h.want=h.call=null;h.tx=h.tz=null;p.hs.push(h)}}setOwner(k,p.ix);c.hp=Math.max(c.hp,c.mhp*.5);if(was!=null){const o=PL[was];if(o.home===k)o.home=o.castles[0]??null;if(o===ME)tip(TL('Kaleni kaybettin!','You lost a castle!'),4)}
   feed(TL(`${p.name} ${CASTLES[k].ad} kalesini aldı`,`${p.name} took ${CASTLES[k].en}`));if(p.home==null)p.home=k;if(p===ME){SES.para&&SES.para();tip(TL('Kale senin! Avludaki sandıkta altın varsa al.','The castle is yours! Take the gold from the chest in the yard.'),4)}}
 // the treasure chest in each yard: the first commander to reach it takes the gold
 let chestDirty=true;
@@ -385,7 +421,8 @@ function hitUnit(v,d,by,kx,kz){const p=PL[v.p];if(by===ME||p===ME){const T=unitS
 function die(u,by){const p=PL[u.p];u.dead=true;u.hp=0;u.dieT=gtime();u.act=null;if((u.wl||1)>1){dropAdd(p,u.x,u.z,u.wl,null,'k');u.wl=1}if((u.bl||1)>1){dropAdd(p,u.x+.9,u.z+.4,u.bl,null,'a');u.bl=1}if(u.horse){const h=p.hs.find(o=>o.rider===u.k);u.horse=false;if(h){h.rider=null;h.rest=gtime()+4}}if(u.wantH!=null){const h=p.hs.find(o=>o.i===u.wantH);if(h)h.want=null;u.wantH=null}
   if(by&&by!==p){if(by.local){by.gold+=u.k===0?CMD_G:KILL_G;if(u.k===0)by.kills++;if(by===ME)tip(u.k===0?TL(`Komutan yenildi! +${CMD_G} altın`,`Commander down! +${CMD_G} gold`):`+${KILL_G} {au}`,1.5)}else send('k',{v:p.ix,by:by.ix,c:u.k===0?1:0})}
   if(u.k===0){feed(by&&by!==p?`${by.name} ⚔️ ${p.name}`:`☠️ ${p.name}`);
-    if(p.castles.some(k=>!CS[k].ruined)){p.respawn=gtime()+15;if(p===ME){const n=p.castles.filter(k=>!CS[k].ruined).length;tip(n>1?TL('Komutanın düştü! 15 sn sonra dirilirsin: hangi kalende doğacağını seç.','Your commander fell! You rise again in 15 s: pick the castle to come back at.'):TL('Komutanın düştü! 15 saniye sonra kalende dirilirsin.','Your commander fell! You rise again at your castle in 15 s.'),4);if(n>1)setTimeout(openSpawn,600)}}
+    if(inDuel(p)&&p.local){duelOver(p,false)}
+    else if(p.castles.some(k=>!CS[k].ruined)){p.respawn=gtime()+15;if(p===ME){const n=p.castles.filter(k=>!CS[k].ruined).length;tip(n>1?TL('Komutanın düştü! 15 sn sonra dirilirsin: hangi kalende doğacağını seç.','Your commander fell! You rise again in 15 s: pick the castle to come back at.'):TL('Komutanın düştü! 15 saniye sonra kalende dirilirsin.','Your commander fell! You rise again at your castle in 15 s.'),4);if(n>1)setTimeout(openSpawn,600)}}
     else eliminate(p)}}
 // where the commander comes back: the castle the player picked, or else the home castle, or else any castle still his
 function spawnCastle(p){const ok=k=>k!=null&&CS[k]&&CS[k].owner===p.ix&&!CS[k].ruined;if(ok(p.spawnK))return p.spawnK;if(ok(p.home))return p.home;const u=p.units[0];let best=null,bd=1e9;for(const k of p.castles){if(!ok(k))continue;const C=CASTLES[k],d=u?Math.hypot(C.x-u.x,C.z-u.z):0;if(d<bd){bd=d;best=k}}return best}
@@ -405,7 +442,11 @@ const castleGap=(k,x,z)=>{const C=CASTLES[k];return Math.max(0,Math.max(Math.abs
 function snd(f,x,z,R0,v0,a3){const dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);if(d>R0||!SES[f])return;const v=Math.pow(1-d/R0,1.6)*v0,pan=clamp((dx*Math.cos(cy)-dz*Math.sin(cy))/Math.max(d,10),-1,1)*.8;try{SES[f](v,pan,a3)}catch(e){}}
 function strike(p,u,tgt){if(!tgt||tgt.cs)return;if(tgt.arch){const c=CS[tgt.arch.c];if(c.ah[tgt.arch.i]<=0)return;const T=unitStats(p,u);u.rngT=gtime();shoot(p,u,tgt,T.ok*bMul(p,u));return}const T=unitStats(p,u),d=Math.hypot(tgt.x-u.x,tgt.z-u.z),ranged=T.okR&&d>T.rng+1.2,amb=gtime()<(u.ambB||0)?1.6:1,k=wMul(p,u)*(u.horse?1.25:1)*amb;
   if(ranged){u.rngT=gtime();u.cd+=T.cd*.6;shoot(p,u,tgt,T.ok*bMul(p,u)*amb);return}
-  const dx=tgt.x-u.x,dz=tgt.z-u.z,l=Math.hypot(dx,dz)||1;hitUnit(tgt,T.dmg*k*(.9+Math.random()*.2),p,dx/l*(u.horse?3.5:2),dz/l*(u.horse?3.5:2));chips(tgt.x,tgt.y+1.3,tgt.z,'#ffe8b0',4,3);
+  u.rngT=-9;
+  const dx=tgt.x-u.x,dz=tgt.z-u.z,l=Math.hypot(dx,dz)||1;// where the blow comes from counts: from behind it bites deeper, into a raised shield it glances; a rider at the gallop hits hardest
+  const back=Math.abs(angD(tgt.a||0,Math.atan2(u.x-tgt.x,u.z-tgt.z))),side=back>2.2?1.35:back<.8&&!tgt.horse?.85:1,charge=u.horse&&u.mv>4.5?1.3:1;
+  if(side>1&&(p===ME||PL[tgt.p]===ME))chips(tgt.x,tgt.y+1.6,tgt.z,'#ff6a3a',5,2.5);
+  hitUnit(tgt,T.dmg*k*side*charge*(.9+Math.random()*.2),p,dx/l*(u.horse?3.5:2)*charge,dz/l*(u.horse?3.5:2)*charge);chips(tgt.x,tgt.y+1.3,tgt.z,'#ffe8b0',4,3);
   snd('kilic',tgt.x,tgt.z,55,.85)}
 function shoot(p,u,t,dmg){const d=Math.hypot(t.x-u.x,t.z-u.z),lead=d/50,tx=t.x+(t.vx||0)*lead,tz=t.z+(t.vz||0)*lead,ang=Math.atan2(tx-u.x,tz-u.z)+(Math.random()-.5)*(u.k?.06:.02),y0=u.y+(u.horse?2.75:1.45);
   const b={x:u.x+Math.sin(ang)*.8,y:y0,z:u.z+Math.cos(ang)*.8,dx:Math.sin(ang),dz:Math.cos(ang),by:p,t:0,dmg,dy:((t.y??groundAt(t.x,t.z))+1.2-y0)/Math.max(d,1),castle:t.castle};bolts.push(b);
@@ -427,43 +468,56 @@ function castleDefend(c,dt){if(c.ruined)return;c.cd-=dt;if(c.cd>0)return;const C
 function slotPos(u,ax,az,face,ix){const k=ix??u.k-1,row=Math.floor(k/4),colm=k%4-1.5,s=Math.sin(face),c=Math.cos(face),bx=colm*2.6,bz=-(3+row*2.8);return{x:ax+bx*c+bz*s,z:az-bx*s+bz*c}}
 function soldierThink(p,u){if(u.gun!=null&&u.horse&&p.guns.some(g=>g.id===u.gun&&g.crew===u.k)){u.fight=false;u.tgt=null;return}u.gun=null;
   return soldierThink2(p,u)}
-function soldierThink2(p,u){if(u.gunOp!=null){const c=p.guns.find(g=>g.id===u.gunOp);if(c){u.fight=false;u.tgt=null;u.go={x:c.x-Math.sin(c.a)*1.8+Math.cos(c.a)*.8,z:c.z-Math.cos(c.a)*1.8-Math.sin(c.a)*.8,stop:.4};return}u.gunOp=null}
+// taming a loose horse: stay beside it, quiet, for a couple of seconds; then it is yours
+function tameStep(p,u,T,dt){const q=PL[T.q],h=q&&q.hs.find(o=>o.i===T.i),stop=()=>{if(u.tame===T)u.tame=null;if(p.tame===T)p.tame=null};
+  if(!h||h.rider!=null||h.want!=null||tied(q,h)||u.dead||u.horse){stop();return}const d=Math.hypot(h.x-u.x,h.z-u.z);if(d>45){stop();if(p===ME&&u.k===0)tip(TL('At uzaklaştı','The horse got away'),1.6);return}
+  if(d<2.8&&u.mv<2.8){T.t+=dt;if(T.t>=1.8){stealHorse(p,q,h);h.st=null;stop();mount(p,u,h);if(p===ME)tip(u.k===0?TL('Atı evcilleştirdin, artık senin! 🐎','You tamed the horse, it is yours! 🐎'):TL('Askerin atı evcilleştirdi 🐎','Your soldier tamed the horse 🐎'),2.4)}}else T.t=Math.max(0,T.t-dt*.4)}
+function soldierThink2(p,u){if(u.tame){const q=PL[u.tame.q],h=q&&q.hs.find(o=>o.i===u.tame.i);if(h){u.fight=false;u.tgt=null;u.go={x:h.x,z:h.z,stop:1.6,slow:true};return}u.tame=null}if(u.gunOp!=null){const c=p.guns.find(g=>g.id===u.gunOp);if(c){u.fight=false;u.tgt=null;u.go={x:c.x-Math.sin(c.a)*1.8+Math.cos(c.a)*.8,z:c.z-Math.cos(c.a)*1.8-Math.sin(c.a)*.8,stop:.4};return}u.gunOp=null}
 const T=unitStats(p,u),C0=p.units[0],gs=p.G?p.G[u.g]||p.G[1]:p,m=gs.mode;u.hid=false;
   // ambush: lie still and unseen; when an enemy walks close, the whole squad springs out together with a strong first blow
   if(m==='pusu'){const g=gs.goal||{x:u.x,z:u.z,a:u.a},e=enemyNear(p.ix,u.x,u.z,14);
     if(e){gs.mode='hucum';gs.goal={x:e.x,z:e.z,u:e.id};const until=gtime()+4;for(const o of p.units)if(o.g===u.g&&!o.dead){o.ambB=until;o.think=0}if(p===ME){tip(TL('Pusu! Askerlerin saldırıyor (ilk vuruşlar çok güçlü)','Ambush! Your soldiers strike (the first blows hit hard)'),2.5);syncCmd()}}
     else{const s=slotPos(u,g.x,g.z,g.a||0,grpIx(p,u));u.fight=false;u.tgt=null;u.go={x:s.x,z:s.z,stop:.6};u.hid=Math.hypot(s.x-u.x,s.z-u.z)<1.5;return}}
   if(u.wantH!=null&&!enemyNear(p.ix,u.x,u.z,8)){const h=p.hs.find(o=>o.i===u.wantH);if(h){u.fight=false;u.tgt=null;u.go={x:h.x,z:h.z,stop:.5};return}u.wantH=null}
-  let ax,az,face,eng=16;
+  let ax,az,face,eng=16,post=null;const gk=m==='kale'||(m==='takip'&&(!C0||C0.dead))?guardK(p,gs):null;
   if(m==='takip'&&C0&&!C0.dead){ax=C0.x;az=C0.z;face=C0.a}
-  else if(m==='kale'||m==='takip'){if(p.home==null){ax=u.x;az=u.z;face=u.a}else{const y=S.castles[p.home].yard;ax=y.x;az=y.z;face=CASTLES[p.home].a;eng=CW+20}}
+  else if(gk!=null){post=castlePost(gk,grpIx(p,u));ax=post.x;az=post.z;face=post.a;eng=CW+22}
+  else if(m==='kale'||m==='takip'){ax=u.x;az=u.z;face=u.a}
   else{const g=gs.goal||{x:u.x,z:u.z};ax=g.x;az=g.z;face=g.a||0;if(m==='hucum')eng=55}
   let tgt=null;
   if(m==='hucum'&&gs.goal&&gs.goal.u!=null){const t=unitById(gs.goal.u);if(t&&!t.dead){tgt=t;gs.goal.x=t.x;gs.goal.z=t.z}else gs.goal.u=null}
-  if(!tgt&&m==='hucum'&&gs.goal&&gs.goal.c!=null){const c=CS[gs.goal.c];if(!c.ruined&&c.owner!==p.ix){const e=enemyNear(p.ix,u.x,u.z,14);if(e)tgt=e;else{const Y=S.castles[c.k].W(((u.k-1)%4-1.5)*3,4-Math.floor((u.k-1)/4)*3);u.fight=false;u.tgt=null;u.go={x:Y.x,z:Y.z,stop:.8};return}}else{gs.goal.c=null;if(c.owner===p.ix){gs.mode='kale'}}}
+  if(!tgt&&m==='hucum'&&gs.goal&&gs.goal.c!=null){const c=CS[gs.goal.c];if(!c.ruined&&c.owner!==p.ix){const e=enemyNear(p.ix,u.x,u.z,14);if(e)tgt=e;else{const Y=S.castles[c.k].W(((u.k-1)%4-1.5)*3,4-Math.floor((u.k-1)/4)*3);u.fight=false;u.tgt=null;u.go={x:Y.x,z:Y.z,stop:.8};return}}else{const ck=gs.goal.c;gs.goal.c=null;if(c.owner===p.ix){gs.mode='kale';gs.goal={c:ck}}}}
   if(!tgt){const e=enemyNear(p.ix,u.x,u.z,Math.max(eng,T.okR||0));if(e&&Math.hypot(e.x-ax,e.z-az)<eng+20)tgt=e}
   if(!tgt&&T.okR&&m!=='pusu'){const a=archNear(p.ix,u.x,u.z,T.okR+4);if(a&&Math.hypot(a.x-ax,a.z-az)<Math.max(eng,30)+20)tgt=a}
   u.tgt=tgt;
   if(tgt){const d=Math.hypot(tgt.x-u.x,tgt.z-u.z),want=tgt.arch?20:T.rng-.2+(u.horse?.7:0);
+    // defending a castle: each man keeps his post on the walls and shoots; only one who comes into the yard (or right up to the post) is met with the sword
+    if(post&&!tgt.arch&&!(inYard(gk,tgt.x,tgt.z)||Math.hypot(tgt.x-post.x,tgt.z-post.z)<6)){u.go={x:post.x,z:post.z,stop:.5};u.fight=d<=T.okR&&!tgt.hid;return}
     if(d>want)u.go={x:tgt.x,z:tgt.z,stop:want};else u.go=null;
     u.fight=d<=want+.4||(d<=T.okR&&!tgt.hid);return}
-  u.fight=false;const s=slotPos(u,ax,az,face,p.G&&m!=='takip'?grpIx(p,u):undefined);u.go={x:s.x,z:s.z,stop:.6}}
+  u.fight=false;if(post){u.go={x:post.x,z:post.z,stop:.5,face:post.a};return}const s=slotPos(u,ax,az,face,p.G&&m!=='takip'?grpIx(p,u):undefined);u.go={x:s.x,z:s.z,stop:.6}}
+// which castle a squad guards: the one it was sent to, or the commander's nearest
+function guardK(p,gs){const ok=k=>k!=null&&CS[k]&&CS[k].owner===p.ix&&!CS[k].ruined;if(gs&&gs.goal&&ok(gs.goal.c))return gs.goal.c;const u=p.units[0];let best=null,bd=1e9;for(const k of p.castles){if(!ok(k))continue;const C=CASTLES[k],d=u&&!u.dead?Math.hypot(C.x-u.x,C.z-u.z):k===p.home?0:1;if(d<bd){bd=d;best=k}}return best}
+// guard posts inside the walls: both sides of the gate first, then the corners, then along each wall; every man faces out
+const POSTS=(()=>{const E=CW-3.2,o=[[-4.6,E],[4.6,E],[-E,E],[E,E],[-E,-E],[E,-E],[-E,-2],[E,-2],[-8.5,-E],[8.5,-E],[-8.8,E],[8.8,E],[-E,6],[E,6],[0,-E],[-E,-8.5],[E,-8.5]];return o.map(([x,z])=>({x,z,a:Math.atan2(x,z)}))})();
+function castlePost(k,i){const C=S.castles[k],P=POSTS[i%POSTS.length],ring=Math.floor(i/POSTS.length),f=1-ring*.16,w=C.W(P.x*f,P.z*f);return{x:w.x,z:w.z,a:C.a+P.a}}
 // a man's place in his own squad's ranks
 function grpIx(p,u){let i=0;for(const o of p.units){if(o===u)return i;if(o.k>0&&!o.dead&&o.g===u.g)i++}return i}
 function stepUnit(p,u,dt,t){u.cd=Math.max(0,u.cd-dt);u.flash=Math.max(0,u.flash-dt*4);if(u.dead)return;
   const T=unitStats(p,u),sp=Math.min(T.sp*(u.horse?HORSE_SP:1)*(u.act?.4:1),u.horse&&p.guns.some(g=>(g.tow===0&&u.k===0)||(g.crew===u.k&&g.id===u.gun))?GUN.tow:99);let ix=0,iz=0;
   if(u.k===0&&p===ME&&gunMode){const c=gunMode;if(!p.guns.includes(c)||u.dead){leaveGun()}else{u.x=c.x-Math.sin(c.a)*2.3+Math.cos(c.a)*.5;u.z=c.z-Math.cos(c.a)*2.3-Math.sin(c.a)*.5;u.a=c.a;u.mv=0;u.y=groundAt(u.x,u.z);
     c.a-=input.jx*dt*.9;c.el=clamp((c.el??.22)-input.jy*dt*.35,.02,.75);return}}
-  if(u.k===0&&p===ME){worldInput();ix=input.x;iz=input.z}
+  if(u.k===0&&p===ME){if(VIEW){const e=enemyNear(p.ix,u.x,u.z,T.rng+1.2);if(e&&!u.act&&u.cd<=0){VIEW_HOLD=1;const v=VIEW;VIEW=0;action();VIEW=v}}else{worldInput();ix=input.x;iz=input.z}}
   else{if(u.k===0&&p.bot)botCmdThink(p,u,t,dt);else if(u.k>0){u.think=(u.think||0)-dt;if(u.think<=0){u.think=.25+Math.random()*.15;soldierThink(p,u)}}
-    const g=u.go?siteVia(u,viaGate(u,u.go)):null;if(g){const dx=g.x-u.x,dz=g.z-u.z,d=Math.hypot(dx,dz);if(d>(g.stop||.5)){ix=dx/d;iz=dz/d;if(d<3){ix*=Math.max(.3,d/3);iz*=Math.max(.3,d/3)}}}
-    if(u.fight&&u.tgt&&!u.act&&u.cd<=0){const tg=u.tgt,close=Math.hypot(tg.x-u.x,tg.z-u.z)<=T.rng+1.5;u.a=Math.atan2(tg.x-u.x,tg.z-u.z)+(u.horse&&close?.55:0);u.act={t:0,dur:.6,hit:false,tgt:tg,v:(u.sw=(u.sw|0)^1)};u.cd=T.cd*(u.horse?.9:1)}}
+    const g=u.go?arenaVia(u,siteVia(u,viaGate(u,u.go))):null;if(g){const dx=g.x-u.x,dz=g.z-u.z,d=Math.hypot(dx,dz);if(d>(g.stop||.5)){ix=dx/d;iz=dz/d;if(u.go.slow&&Math.hypot(u.go.x-u.x,u.go.z-u.z)<12){ix*=.3;iz*=.3}if(d<3){ix*=Math.max(.3,d/3);iz*=Math.max(.3,d/3)}}}
+    if(u.fight&&u.tgt&&!u.act&&u.cd<=0){const tg=u.tgt,close=Math.hypot(tg.x-u.x,tg.z-u.z)<=T.rng+1.5;u.rngT=close?-9:gtime();u.a=Math.atan2(tg.x-u.x,tg.z-u.z)+(u.horse&&close?.55:0);u.act={t:0,dur:.6,hit:false,tgt:tg,v:(u.sw=(u.sw|0)^1)};u.cd=T.cd*(u.horse?.9:1)}}
   let il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il;il=1}
   // walked into a tree or a wall and not getting anywhere: slip round it sideways for a moment
   if(u.side>0&&il>.05&&!(u.k===0&&p===ME)){u.side-=dt;const sd=u.sideD||1;const nx=ix*.35-iz*sd,nz=iz*.35+ix*sd,l=Math.hypot(nx,nz)||1;ix=nx/l*il;iz=nz/l*il}
   if(u.horse){const turn=il>.05?Math.abs(angD(u.a,Math.atan2(ix,iz))):0;u.gal=Math.max(0,Math.min(1,(u.gal||0)+(il>.75&&turn<.5&&!u.act?dt/2.2:-dt*1.6)))}else u.gal=0;
   const ox=u.x,oz=u.z,g0=groundAt(u.x,u.z);let s2=sp*(1+.75*(u.gal||0));if(g0<-.8)s2*=.5;
   if(il>.05){u.x+=ix*s2*dt;u.z+=iz*s2*dt;if(!u.act)u.a+=angD(u.a,Math.atan2(ix,iz))*Math.min(1,dt*(u.horse?6:10))}
+  else if(u.go&&u.go.face!=null&&!u.act&&!u.fight)u.a+=angD(u.a,u.go.face)*Math.min(1,dt*4);
   if(u.kx||u.kz){u.x+=u.kx*dt*4;u.z+=u.kz*dt*4;u.kx*=Math.max(0,1-dt*6);u.kz*=Math.max(0,1-dt*6);if(Math.abs(u.kx)<.05)u.kx=0;if(Math.abs(u.kz)<.05)u.kz=0}
   const g1=groundAt(u.x,u.z),run=Math.hypot(u.x-ox,u.z-oz);if(run>1e-3&&(g1-g0)/run>1.3){u.x=ox;u.z=oz}
   collide(u,u.horse?.9:.35);
@@ -473,6 +527,15 @@ function stepUnit(p,u,dt,t){u.cd=Math.max(0,u.cd-dt);u.flash=Math.max(0,u.flash-
   if(u.act){u.act.t+=dt;if(!u.act.hit&&u.act.t>=u.act.dur*.5){u.act.hit=true;const tg=u.act.tgt;let sh=false;if(tg&&(tg.cs?!CS[tg.k].ruined:!tg.dead)){const d=tg.cs?castleGap(tg.k,u.x,u.z):Math.hypot(tg.x-u.x,tg.z-u.z);if(d<=(T.okR||T.rng+.8+(u.horse?.8:0))){strike(p,u,tg);sh=true}}if(!sh&&T.okR&&u.k===0){const a=u.a;shoot(p,u,{x:u.x+Math.sin(a)*40,z:u.z+Math.cos(a)*40,y:u.y+.6},T.ok*wMul(p,u))}}if(u.act.t>=u.act.dur)u.act=null}
   const z=zoneAt(t);if(outside(u.x,u.z,z)){u.zt=(u.zt||0)+dt;if(u.zt>=1){u.zt-=1;hurt(u,z.d,null,0,0)}}
   else if(t-(u.hurtT||-99)>8&&u.hp<u.mhp)u.hp=Math.min(u.mhp,u.hp+dt*.8)}
+// the arena is walked into and out of only through its four gateways
+function arenaVia(u,g){if(!g)return g;const A=ARENA,du=Math.hypot(u.x-A.x,u.z-A.z),dg=Math.hypot(g.x-A.x,g.z-A.z),inU=du<A.r+.5,inG=dg<A.r+.5;
+  if(inU===inG){if(inU||du>A.R+40)return g;// outside both: walk round the stands if the straight line would cross them
+    const dx=g.x-u.x,dz=g.z-u.z,L2=dx*dx+dz*dz||1,t=clamp(((A.x-u.x)*dx+(A.z-u.z)*dz)/L2,0,1),cx=u.x+dx*t-A.x,cz=u.z+dz*t-A.z;if(Math.hypot(cx,cz)>A.R+3)return g;
+    const a=Math.atan2(cz,cx)||Math.atan2(u.z-A.z,u.x-A.x),ua=Math.atan2(u.z-A.z,u.x-A.x),side=angD(ua,a)>0?1:-1,na=ua+side*.5;return{x:A.x+Math.cos(na)*(A.R+7),z:A.z+Math.sin(na)*(A.R+7),stop:1.5}}
+  const from=inU?g:u,ga=Math.round(Math.atan2(from.z-A.z,from.x-A.x)/(Math.PI/2))*(Math.PI/2),ox=A.x+Math.cos(ga)*(A.R+5),oz=A.z+Math.sin(ga)*(A.R+5),ix=A.x+Math.cos(ga)*(A.r-3),iz=A.z+Math.sin(ga)*(A.r-3);
+  const ua=Math.atan2(u.z-A.z,u.x-A.x),inPass=Math.abs(angD(ua,ga))*Math.max(du,1)<4.2&&du>A.r-4&&du<A.R+6;
+  if(inPass)return inU?{x:ox,z:oz,stop:.8}:{x:ix,z:iz,stop:.8};
+  return inU?{x:ix,z:iz,stop:.8}:{x:ox,z:oz,stop:.8}}
 // walls have one way through: anyone going in or out of a castle walks through its gate
 function localIn(C,x,z){const dx=x-C.x,dz=z-C.z,c=Math.cos(C.a),s=Math.sin(C.a);return{x:dx*c-dz*s,z:dx*s+dz*c}}
 function segBox(a,b,h){let t0=0,t1=1;const dx=b.x-a.x,dz=b.z-a.z;for(const[p,d]of[[a.x,dx],[a.z,dz]]){if(Math.abs(d)<1e-9){if(p<-h||p>h)return false;continue}let ta=(-h-p)/d,tb=(h-p)/d;if(ta>tb)[ta,tb]=[tb,ta];t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return false}return true}
@@ -493,11 +556,18 @@ function separate(){const L=[];for(const p of PL)for(const u of p.units)if(!u.de
   for(const u of L){if(!PL[u.p].local)continue;const cx=Math.floor(u.x/3),cz=Math.floor(u.z/3),ru=u.horse?1.2:.55;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=G.get((cx+i+500)*2000+cz+j+500);if(!a)continue;for(const o of a){if(o===u)continue;const m=ru+(o.horse?1.2:.55),dx=u.x-o.x,dz=u.z-o.z,d=Math.hypot(dx,dz);if(d<m&&d>1e-4){const k=(m-d)/d*.5;u.x+=dx*k;u.z+=dz*k}}}}}
 
 // ---------- the player's own commander: one button strikes ----------
-function action(){if(gunMode){gunFire();return}const p=ME,u=p.units[0];if(!started||!u||u.dead||u.act||u.cd>0)return;const T=unitStats(p,u);
+let VIEW=0;const sqLead=g=>{let best=null;for(const u of ME.units)if(u.k>0&&!u.dead&&u.g===g&&(!best||u.k<best.k))best=u;return best};
+function toggleView(){let n=VIEW;for(let i=0;i<4;i++){n=(n+1)%4;if(n===0||sqLead(n))break}VIEW=n;if(VIEW){SEL=VIEW;syncCmd();tip(TL(`👁️ Bölük ${['','I','II','III'][VIEW]}: joystick bölüğü yürütür, büyük düğme en yakın düşmana saldırtır. Komutanına dönmek için 👁️'ye bas.`,`👁️ Squad ${['','I','II','III'][VIEW]}: the stick moves the squad, the big button sends it at the nearest enemy. Press 👁️ to go back to your commander.`),4)}else tip(TL('Komutanına döndün','Back to your commander'),1.4);$('mEye').lastChild.textContent=VIEW?['','I','II','III'][VIEW]:TL('Bölük','Squad')}
+function squadTick(){if(!VIEW)return;const L=sqLead(VIEW);if(!L){VIEW=0;$('mEye').lastChild.textContent=TL('Bölük','Squad');return}
+  worldInput();if(Math.hypot(input.x,input.z)>.15){const gx=L.x+input.x*14,gz=L.z+input.z*14;ME.G[VIEW]={mode:'git',goal:{x:gx,z:gz,a:Math.atan2(input.x,input.z)}};VIEW_MV=true}
+  else if(VIEW_MV){VIEW_MV=false;ME.G[VIEW]={mode:'bekle',goal:{x:L.x,z:L.z,a:L.a}};syncCmd()}}
+let VIEW_MV=false,VIEW_HOLD=0;
+function squadCharge(){const L=sqLead(VIEW);if(!L)return;const e=enemyNear(ME.ix,L.x,L.z,60);if(e){ME.G[VIEW]={mode:'hucum',goal:{x:e.x,z:e.z,u:e.id}};markAt(e.x,e.z,'#ff5a3a');tip(TL('Bölük saldırıyor!','The squad charges!'),1.4)}else{const c=castleNear(ME.ix,L.x,L.z,60);if(c){ME.G[VIEW]={mode:'hucum',goal:{x:CASTLES[c.k].x,z:CASTLES[c.k].z,c:c.k}};tip(TL('Bölük kaleye saldırıyor','The squad storms the castle'),1.4)}else tip(TL('Yakında düşman yok','No enemy nearby'),1.2)}syncCmd()}
+function action(){if(VIEW){squadCharge();return}if(gunMode){gunFire();return}const p=ME,u=p.units[0];if(!started||!u||u.dead||u.act||u.cd>0)return;const T=unitStats(p,u);
   let tgt=enemyNear(p.ix,u.x,u.z,T.rng+1.4+(u.horse?.8:0));const melee=!!tgt;
   if(!tgt){let bs=1e9;for(const q of PL){if(q.ix===p.ix||q.out)continue;for(const o of q.units){if(o.dead||(o.hid&&Math.hypot(o.x-u.x,o.z-u.z)>AMB_SEE))continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(d>T.okR)continue;const sc=d*(1+.35*Math.abs(angD(u.a,Math.atan2(o.x-u.x,o.z-u.z)))/Math.PI);if(sc<bs){bs=sc;tgt=o}}}}
   if(!tgt)tgt=archNear(p.ix,u.x,u.z,T.okR+4);
-  if(tgt)u.a=Math.atan2(tgt.x-u.x,tgt.z-u.z)+(u.horse&&melee?.55:0);u.act={t:0,dur:.6,hit:false,tgt,v:(u.sw=(u.sw|0)^1)};u.cd=T.cd}
+  if(tgt)u.a=Math.atan2(tgt.x-u.x,tgt.z-u.z)+(u.horse&&melee?.55:0);u.rngT=melee?-9:gtime();u.act={t:0,dur:.6,hit:false,tgt,v:(u.sw=(u.sw|0)^1)};u.cd=T.cd}
 
 // ---------- the computer commanders ----------
 function botPlan(p,t){if(p.out||!p.units.length)return;const u=p.units[0];
@@ -548,7 +618,7 @@ function setHorse(p,i,on){const u=p.units.find(o=>o.k===i);if(i===0)p.cmdHorse=o
   if(u.horse||u.wantH!=null)return true;
   if(i===0&&p===ME){const h=freeHorse(p,u.x,u.z,4.5);if(h){mount(p,u,h);return true}
     // an enemy's horse standing loose: take it
-    const st=foeHorse(p,u.x,u.z,4.5);if(st){stealHorse(p,st.q,st.h);mount(p,u,st.h);tip(TL('Düşmanın atını aldın! 🐎','You took an enemy horse! 🐎'),2.2);return true}p.cmdHorse=false;const c=freeHorse(p,u.x,u.z,1e9);
+    const st=foeHorse(p,u.x,u.z,6);if(st){p.tame={q:st.q.ix,i:st.h.i,t:0,u:0};tip(TL('🐎 Yabani at: yavaşça yanına git ve biraz bekle. Koşarsan kaçar!','🐎 A loose horse: walk up slowly and stay by it. Run at it and it bolts!'),3);return true}p.cmdHorse=false;const c=freeHorse(p,u.x,u.z,1e9);
     if(c){c.call=0;tip(TL('Islık çaldın: atın dörtnala geliyor 🐎','You whistled: your horse is on its way 🐎'),2.5);snd('kisne2',c.x,c.z,80,.6);return false}
     tip(TL('Boşta atın yok. Kalende 🔨 menüsünden at alabilirsin.','No free horse. Buy one at your castle (🔨).'),3);return false}
   const h=freeHorse(p,u.x,u.z,1e9);if(!h){if(i===0)p.cmdHorse=false;else p.army[i-1].h=false;return false}h.want=i;u.wantH=h.i;return true}
@@ -577,15 +647,20 @@ function ownAt(sx,sy){let best=null,bd=26;for(const u of ME.units){if(u.dead)con
 function unitMenu(u){const k=u.k,G=['','I','II','III'],nm=k===0?TL('Komutan','Commander'):TL('Asker','Soldier')+(u.g?' · '+TL('Bölük','Squad')+' '+G[u.g]:'');
   const pn=mkPanel(`<h2>${k===0?'👑':'🗡️🏹'} ${nm}</h2><p>❤️ ${Math.round(u.hp)}/${Math.round(u.mhp)} · 🗡️ ${TL('Sv','Lv')} ${wLv(ME,u)} · 🏹 ${TL('Sv','Lv')} ${bLv(ME,u)}${u.horse?' · 🐎':''}</p><div id="mUm" class="mShop"></div><button class="go" id="mX">${TL('Kapat','Close')}</button>`);pn.querySelector('#mX').onclick=closePanel;
   const box=pn.querySelector('#mUm'),btn=(ic,t,f,on=true)=>{const b=document.createElement('button');b.className='mCard ok';b.innerHTML=`<span class="ic">${ic}</span><b>${t}</b>`;b.disabled=!on;b.onclick=()=>{f();closePanel()};box.append(b)};
-  const freeH=ME.hs.some(h=>h.rider==null&&h.want==null)||u.horse;
-  btn('🐎',u.horse?TL('Attan in','Dismount'):TL('Ata bin','Mount'),()=>{if(!setHorse(ME,k,!u.horse)&&!u.horse)tip(TL('Boşta at yok: kalenden at al','No free horse: buy one at your castle'),2.5)},freeH);
+  const loose=!u.horse&&!ME.hs.some(h=>h.rider==null&&h.want==null)?foeHorse(ME,u.x,u.z,45):null;
+  if(loose)btn('🐴',TL('Atı evcilleştir','Tame a horse'),()=>{if(k===0)ME.tame={q:loose.q.ix,i:loose.h.i,t:0};else u.tame={q:loose.q.ix,i:loose.h.i,t:0};tip(k===0?TL('Yavaşça ata yürü ve yanında bekle','Walk slowly to the horse and wait beside it'):TL('Askerin ata yavaşça yaklaşıyor','Your soldier creeps up on the horse'),2.5)});
+  else btn('🐎',u.horse?TL('Attan in','Dismount'):TL('Ata bin','Mount'),()=>{if(!setHorse(ME,k,!u.horse)&&!u.horse)tip(TL('Boşta at yok: kalenden at al ya da yabani bir atı evcilleştir','No free horse: buy one at a castle, or tame a loose one'),2.8)});
   if(k>0){btn('🔁',TL('Bölüğü','Squad')+': '+G[u.g%3+1],()=>{const n=u.g%3+1;u.g=n;if(ME.army[k-1])ME.army[k-1].g=n;syncCmd();tip(TL(`Bölük ${G[n]}`,`Squad ${G[n]}`),1.4)});
     btn('🎯',TL('Bölüğünü seç','Pick his squad'),()=>{SEL=u.g;syncCmd();tip(TL(`Bölük ${G[u.g]} seçildi: emirler ona gider`,`Squad ${G[u.g]} picked: orders go to it`),2)});
     btn('👣',TL('Beni takip et','Follow me'),()=>{ME.G[u.g]={mode:'takip',goal:null};syncCmd()});btn('🏰',TL('Kaleye dön','Back to castle'),()=>{ME.G[u.g]={mode:'kale',goal:null};syncCmd()})}
   else{btn('🔨',TL('Kale pazarı','Castle market'),()=>setTimeout(openShop,0));btn('⚔️',TL('Ordu','Army'),()=>setTimeout(openArmy,0))}}
-function tapOrder(sx,sy){if(!started||ME.out)return;{const o=ownAt(sx,sy);if(o){unitMenu(o);return}}const g=groundPick(sx,sy);if(!g)return;let best=null,bd=4;for(const p of PL){if(p===ME||p.out)continue;for(const u of p.units){if(u.dead)continue;const d=Math.hypot(u.x-g.x,u.z-g.z);if(d<bd){bd=d;best=u}}}
+function tapOrder(sx,sy){if(!started||ME.out)return;{const o=ownAt(sx,sy);if(o){unitMenu(o);return}}const g=groundPick(sx,sy);if(!g)return;
+  {const fh=foeHorse(ME,g.x,g.z,2.6);if(fh){let w=null,bd=1e9;for(const u of ME.units){if(u.dead||u.horse||u.k===0||u.tame)continue;const d=Math.hypot(u.x-fh.h.x,u.z-fh.h.z);if(d<bd){bd=d;w=u}}
+    const pn=mkPanel(`<h2>🐴 ${TL('Yabani at','Loose horse')}</h2><p>${TL('Yavaşça yaklaşan biri onu evcilleştirir. Koşarak gelene kaçar.','Whoever walks up slowly tames it. It bolts from anyone who runs at it.')}</p><div id="mUm" class="mShop"></div><button class="go" id="mX">${TL('Kapat','Close')}</button>`);pn.querySelector('#mX').onclick=closePanel;const box=pn.querySelector('#mUm');
+    const b1=document.createElement('button');b1.className='mCard ok';b1.innerHTML=`<span class="ic">🗡️</span><b>${TL('Asker gitsin','Send a soldier')}</b>`;b1.disabled=!w;b1.onclick=()=>{w.tame={q:fh.q.ix,i:fh.h.i,t:0};closePanel();tip(TL('Askerin ata yavaşça yaklaşıyor','Your soldier creeps up on the horse'),2)};box.append(b1);
+    const b2=document.createElement('button');b2.className='mCard ok';b2.innerHTML=`<span class="ic">👑</span><b>${TL('Ben giderim','I will go')}</b>`;b2.onclick=()=>{ME.tame={q:fh.q.ix,i:fh.h.i,t:0};closePanel();markAt(fh.h.x,fh.h.z,'#ffd36a');tip(TL('Ata yavaşça yürü (koşma!) ve yanında bekle','Walk slowly to it (don’t run!) and wait beside it'),3)};box.append(b2);return}}let best=null,bd=4;for(const p of PL){if(p===ME||p.out)continue;for(const u of p.units){if(u.dead)continue;const d=Math.hypot(u.x-g.x,u.z-g.z);if(d<bd){bd=d;best=u}}}
   if(best){ME.mode='hucum';ME.goal={x:best.x,z:best.z,u:best.id};markAt(best.x,best.z,'#ff5a3a');tip(TL('Askerler hedefe saldırıyor','Soldiers attack the target'),1.6);order();return}
-  for(const c of S.castles){if(Math.abs(g.x-c.x)<CW+3&&Math.abs(g.z-c.z)<CW+3){const s=CS[c.k];if(s.owner===ME.ix){ME.mode='kale';ME.goal=null;tip(TL('Askerler kaleyi koruyor','Soldiers guard the castle'),1.6)}else if(!s.ruined){ME.mode='hucum';ME.goal={x:c.x,z:c.z,c:c.k};tip(TL('Askerler kalenin avlusuna giriyor. Kaleyi almak için komutanınla avluya gir ve içeride düşman kalmayınca bayrak dolana kadar bekle.','Soldiers go into the castle yard. To take it, bring your commander into the yard and hold it until the flag fills, with no defenders left inside.'),4)}markAt(c.x,c.z,'#ff5a3a');order();return}}
+  for(const c of S.castles){if(Math.abs(g.x-c.x)<CW+3&&Math.abs(g.z-c.z)<CW+3){const s=CS[c.k];if(s.owner===ME.ix){ME.mode='kale';ME.goal={c:c.k};tip(TL(`Askerler ${CASTLES[c.k].ad} kalesini korumaya gidiyor`,`Soldiers go to guard ${CASTLES[c.k].en}`),1.8)}else if(!s.ruined){ME.mode='hucum';ME.goal={x:c.x,z:c.z,c:c.k};tip(TL('Askerler kalenin avlusuna giriyor. Kaleyi almak için komutanınla avluya gir ve içeride düşman kalmayınca bayrak dolana kadar bekle.','Soldiers go into the castle yard. To take it, bring your commander into the yard and hold it until the flag fills, with no defenders left inside.'),4)}markAt(c.x,c.z,'#ff5a3a');order();return}}
   const amb=ME.G[SEL||1].mode==='pusu',c0=ME.units[0],fa=c0?Math.atan2(g.x-c0.x,g.z-c0.z):0;ME.mode=amb?'pusu':'git';ME.goal={x:g.x,z:g.z,a:fa};markAt(g.x,g.z,amb?'#7fd06a':'#ffffff');tip(amb?TL('Bölük oraya gidip pusu kuracak','The squad goes there and lies in ambush'):TL('Askerler oraya gidip bekleyecek','Soldiers go there and hold'),1.5);order()}
 
 // first-match guide: one step at a time, with an arrow on screen pointing at where to go
@@ -647,7 +722,7 @@ function fastTap(el){if(!el||el._ft)return;el._ft=1;let last=0;el.addEventListen
   el.addEventListener('click',e=>{if(performance.now()-last<700){e.stopImmediatePropagation();e.preventDefault()}},true)}
 const hold={on:false};for(const sel of['#mCmd button','#mGrp button','#mSide button','#mMenu'])for(const el of document.querySelectorAll(sel))fastTap(el);
 $('mAct').addEventListener('pointerdown',e=>{SES.init&&SES.init();hold.on=true;action();e.preventDefault()});for(const ev of['pointerup','pointercancel','pointerleave'])$('mAct').addEventListener(ev,()=>hold.on=false);
-function setMode(m){ME.mode=m;const c=ME.units[0];if(m==='bekle'||m==='pusu')ME.goal=c?{x:c.x,z:c.z,a:c.a}:null;if(m==='hucum')ME.goal=c?{x:c.x+Math.sin(c.a)*12,z:c.z+Math.cos(c.a)*12}:null;
+function setMode(m){ME.mode=m;const c=ME.units[0];if(m==='kale'){const k=guardK(ME,null);ME.goal=k!=null?{c:k}:null}if(m==='bekle'||m==='pusu')ME.goal=c?{x:c.x,z:c.z,a:c.a}:null;if(m==='hucum')ME.goal=c?{x:c.x+Math.sin(c.a)*12,z:c.z+Math.cos(c.a)*12}:null;
   tip((SEL?['',TL('I. bölük: ','Squad I: '),TL('II. bölük: ','Squad II: '),TL('III. bölük: ','Squad III: ')][SEL]:'')+{takip:TL('Askerler seni takip ediyor','Soldiers follow you'),hucum:TL('Hücum! Askerler yakındaki düşmana saldırıyor. Bir düşmana ya da kaleye dokunarak hedef de gösterebilirsin.','Charge! Soldiers attack the enemies nearby. Tap an enemy or a castle to point them at it.'),bekle:TL('Askerler burada bekliyor','Soldiers hold here'),pusu:TL('Pusu kuruldu: askerler burada saklanıyor, düşman yaklaşınca birden saldırırlar. Ormanda daha iyi. Başka bir yere dokunursan bölük oraya gidip pusu kurar.','Ambush set: the soldiers hide here and strike when an enemy comes close. Best in a wood. Tap elsewhere to send the squad there to lie in wait.'),kale:TL('Askerler kaleye dönüyor','Soldiers go back to the castle')}[m],m==='pusu'?5:2.5);order()}
 function issue(){for(const gi of SEL?[SEL]:[1,2,3])ME.G[gi]={mode:ME.mode,goal:ME.goal?{...ME.goal}:null}}
 function order(){issue();syncCmd()}
@@ -656,6 +731,7 @@ function syncCmd(){const m=ME.G[SEL||1].mode;for(const b of $('mCmd').children)b
   for(const b of $('mGrp').children){const i=+b.dataset.g;b.classList.toggle('on',i===SEL);b.lastChild.textContent=n[i]}}
 for(const b of $('mCmd').children)b.onclick=()=>setMode(b.dataset.m);
 for(const b of $('mGrp').children)b.onclick=()=>{SEL=+b.dataset.g;ME.mode=ME.G[SEL||1].mode;ME.goal=ME.G[SEL||1].goal;syncCmd();tip(SEL?TL(`Emirler ${['','I','II','III'][SEL]}. bölüğe gidecek`,`Orders go to squad ${['','I','II','III'][SEL]}`):TL('Emirler bütün orduya gidecek','Orders go to the whole army'),1.6)};
+$('mDuel').onclick=openDuel;$('mEye').onclick=toggleView;
 $('mTow').onclick=()=>{if(gunMode){leaveGun();return}const g=gunNear(ME),u=ME.units[0];if(!g||!u)return;if(u.horse||g.tow===0)toggleTow();else enterGun(g)};$('mRide').onclick=()=>{const u=ME.units[0];if(!u||u.dead)return;setHorse(ME,0,!u.horse)};$('mShop').onclick=()=>openShop();$('mArmyB').onclick=()=>openArmy();$('mMini').onclick=()=>openMap();$('mMenu').onclick=()=>openMenu();
 
 // ---------- panels ----------
@@ -747,7 +823,11 @@ function drawMap(c,big,pick){const g=c.getContext('2d'),W=c.width,t=gtime(),k=W/
   const z=zoneAt(t);if(z.h<HALF-25){g.fillStyle='rgba(120,40,160,.3)';g.fillRect(0,0,W,Z(-z.h));g.fillRect(0,Z(z.h),W,W-Z(z.h));g.fillRect(0,Z(-z.h),X(-z.h),z.h*2*k);g.fillRect(X(z.h),Z(-z.h),W-X(z.h),z.h*2*k);g.strokeStyle='#c46bff';g.lineWidth=Math.max(2,W/150);g.strokeRect(X(-z.h),Z(-z.h),z.h*2*k,z.h*2*k)}
   const s=W/(big||pick?32:26);g.font=`${Math.round(W/(pick?44:52))}px Georgia`;g.textAlign='center';
   for(const C of CASTLES){const st=CS[C.k],x=X(C.x),y=Z(C.z),lock=pick&&isCenter(C.k);g.fillStyle=st.ruined?'#555':lock?'#6a6258':st.owner==null?'#e8e2d4':'#'+PL[st.owner].col.getHexString();g.strokeStyle=st.owner===ME.ix?'#fff':'#000';g.lineWidth=st.owner===ME.ix?3:1.5;g.fillRect(x-s/2,y-s/2,s,s);g.strokeRect(x-s/2,y-s/2,s,s);
-    if(big||pick){const nm=lock?'🔒 '+TL('Orta','Middle'):(st.owner===ME.ix?'★ ':'')+(EN?C.en:C.ad);g.fillStyle='rgba(10,8,6,.8)';g.fillText(nm,x+1,y+s+W/56+1);g.fillStyle=st.owner===ME.ix?'#ffe08a':'#fff3d6';g.fillText(nm,x,y+s+W/56)}}
+    if(big||pick){const nm=lock?'🔒 '+TL('Orta','Middle'):(st.owner===ME.ix?'★ ':'')+(EN?C.en:C.ad);g.fillStyle='rgba(10,8,6,.8)';g.fillText(nm,x+1,y+s+W/56+1);g.fillStyle=st.owner===ME.ix?'#ffe08a':'#fff3d6';g.fillText(nm,x,y+s+W/56);
+      if(st.owner!=null&&!st.ruined){const fs=Math.round(W/(pick?62:74));g.font=`${fs}px Georgia`;const on=st.owner===ME.ix?TL('sen','you'):PL[st.owner].name;g.fillStyle='rgba(10,8,6,.75)';g.fillText(on,x+1,y+s+W/56+fs+3);g.fillStyle='#'+PL[st.owner].col.getHexString();g.fillText(on,x,y+s+W/56+fs+2);g.font=`${Math.round(W/(pick?44:52))}px Georgia`}}}
+  if(big||pick){g.font=`italic ${Math.round(W/60)}px Georgia`;for(const pl of PLACES){const x=X(pl.x),y=Z(pl.z);g.fillStyle='rgba(20,14,6,.55)';g.fillText(EN?pl.en:pl.ad,x+1,y+1);g.fillStyle='rgba(255,246,220,.92)';g.fillText(EN?pl.en:pl.ad,x,y)}
+    {const x=X(ARENA.x),y=Z(ARENA.z);g.strokeStyle='#ffd36a';g.lineWidth=Math.max(2,W/220);g.beginPath();g.arc(x,y,ARENA.r*k,0,7);g.stroke();g.font=`bold ${Math.round(W/48)}px Georgia`;g.fillStyle='rgba(20,14,6,.7)';g.fillText(TL('⚔️ ARENA','⚔️ ARENA'),x+1,y+5);g.fillStyle='#ffd36a';g.fillText(TL('⚔️ ARENA','⚔️ ARENA'),x,y+4)}
+    g.font=`${Math.round(W/(pick?44:52))}px Georgia`}
   if(!pick)for(const p of PL){if(p.out)continue;for(const u of p.units){if(u.dead)continue;if(p!==ME&&(!(Math.hypot(u.x-cam.x,u.z-cam.z)<90)||u.hid))continue;g.fillStyle=p===ME?(u.k===0?'#fff':'#ffe08a'):'#ff4a3a';g.beginPath();g.arc(X(u.x),Z(u.z),u.k===0?W/90:W/160,0,7);g.fill()}}}
 function drawMini(){const c=$('mMini'),g=c.getContext('2d'),W=c.width,t=gtime(),span=560,k=W/span,cx=cam.x,cz=cam.z;
   g.fillStyle='#1d3b52';g.fillRect(0,0,W,W);const sx=(cx-span/2+HALF)/(HALF*2)*MAPN,sz=(cz-span/2+HALF)/(HALF*2)*MAPN,sw=span/(HALF*2)*MAPN;g.drawImage(MAPI,sx,sz,sw,sw,0,0,W,W);
@@ -801,7 +881,7 @@ function slopeM(o,a,dt,mat){
   const fx=Math.sin(a)*1.55,fz=Math.cos(a)*1.55,hf=groundAt(o.x+fx,o.z+fz),hb=groundAt(o.x-fx,o.z-fz),sx=Math.cos(a)*.55,sz=-Math.sin(a)*.55,hl=groundAt(o.x-sx,o.z-sz),hr=groundAt(o.x+sx,o.z+sz);
   const pt=Math.atan2(hb-hf,3.1),rl=Math.atan2(hr-hl,1.1)*.5;o.pit=(o.pit??pt)+(pt-(o.pit??pt))*Math.min(1,dt*8);o.rol=(o.rol??rl)+(rl-(o.rol??rl))*Math.min(1,dt*8);
   const y=Math.max(groundAt(o.x,o.z),(hf+hb)/2)-.04;q.setFromAxisAngle(UP,a);_hq.setFromAxisAngle(XA,o.pit);q.multiply(_hq);_hq.setFromAxisAngle(Z1,o.rol);q.multiply(_hq);return mat.compose(vp.set(o.x,y,o.z),q,vs.set(1,1,1))}
-function gait(o,dt){if(o.mv>4.6){o.gp=((o.gp||0)+dt*o.mv/9.5)%1;return'run'}if(o.mv>.6){o.gp=((o.gp||0)+dt*o.mv/3.4)%1;return'walk'}return'idle'}
+function gait(o,dt){const run=o.mv>(o.gs==='run'?3.8:4.6),walk=!run&&o.mv>(o.gs==='walk'?.25:.5);o.gs=run?'run':walk?'walk':'idle';if(run){o.gp=((o.gp||0)+dt*o.mv/9.5)%1;return'run'}if(walk){o.gp=((o.gp||0)+dt*o.mv/3.4)%1;return'walk'}return'idle'}
 const RY=-.56,RS=.8;     // the rider: where his waist sits on the saddle, and his size
 const RING=new THREE.InstancedMesh(new THREE.RingGeometry(1.05,1.4,36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}),24);RING.count=0;RING.frustumCulled=false;RING.setColorAt(0,new THREE.Color());scene.add(RING);let ringN=0;
 // the ring lies along the slope so it never sinks into a hillside
@@ -814,7 +894,7 @@ const _fg=new THREE.PlaneGeometry(.75,.95,6,4).translate(.375,0,0);
 const BFLAG=new THREE.InstancedMesh(_fg,new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.85,side:THREE.DoubleSide}),24);BFLAG.material.onBeforeCompile=sh=>{sh.uniforms.uT=BT;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.3;transformed.z+=sin(uT*5.+position.x*5.+ph)*.11*position.x/.75;')};
 const BT={value:0};const BTOP=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.09,0),new THREE.MeshStandardMaterial({color:'#f2c33a',metalness:.8,roughness:.3}),24);
 for(const m of[BPOLE,BFLAG,BTOP]){m.count=0;m.frustumCulled=false;m.castShadow=true;scene.add(m)}BFLAG.setColorAt(0,new THREE.Color());let banN=0;const _bm=new THREE.Matrix4(),_bm2=new THREE.Matrix4();
-function banner(M,c){if(banN>=24)return;_bm.makeTranslation(0,.95,-.32).premultiply(M);_bm2.makeRotationX(-.12);_bm.multiply(_bm2);BPOLE.setMatrixAt(banN,_bm);_bm2.makeTranslation(.04,2.25,0);_bm2.premultiply(_bm);_bm2.multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));BFLAG.setMatrixAt(banN,_bm2);BFLAG.setColorAt(banN,c);_bm2.makeTranslation(0,2.36,0).premultiply(_bm);BTOP.setMatrixAt(banN,_bm2);banN++}
+function banner(M,c,y=.62,z=-.64){if(banN>=24)return;_bm.makeTranslation(0,y,z).premultiply(M);_bm2.makeRotationX(-.2);_bm.multiply(_bm2);BPOLE.setMatrixAt(banN,_bm);_bm2.makeTranslation(.04,2.25,0);_bm2.premultiply(_bm);_bm2.multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));BFLAG.setMatrixAt(banN,_bm2);BFLAG.setColorAt(banN,c);_bm2.makeTranslation(0,2.36,0).premultiply(_bm);BTOP.setMatrixAt(banN,_bm2);banN++}
 function bannerFlush(){for(const m of[BPOLE,BFLAG,BTOP]){m.count=banN;m.instanceMatrix.needsUpdate=true}if(BFLAG.instanceColor)BFLAG.instanceColor.needsUpdate=true;banN=0;BT.value=performance.now()/1000}
 // the crossbow every fighter carries: on his back while he fights with the sword, in his hands (the archer's pose) while he shoots
 function xbowParts(){const W='#6b4a2e',D='#3a2a1c',M='#c9ced6';
@@ -825,30 +905,36 @@ const XB=(()=>{const P=xbowParts(),mk=(g,m)=>{const o=new THREE.InstancedMesh(g,
   const wood=mk(P.wood,new THREE.MeshLambertMaterial({vertexColors:true})),metal=mk(P.metal,new THREE.MeshStandardMaterial({vertexColors:true,metalness:.65,roughness:.32,emissive:'#000000'}));metal.setColorAt(0,new THREE.Color());return{wood,metal,n:0}})();
 const _xm=new THREE.Matrix4(),_xq=new THREE.Quaternion(),_xe=new THREE.Euler(-1.32,0,.42),_xc=new THREE.Color();
 function backBow(M,lv,sc){if(XB.n>=96)return;_xq.setFromEuler(_xe);_xm.compose(vp.set(-.04,.92,-.44),_xq,vs.set(1.15,1.15,1.15));_xm.premultiply(M);XB.wood.setMatrixAt(XB.n,_xm);XB.metal.setMatrixAt(XB.n,_xm);_xc.set(lv>=3?LVC[lv-1]:'#ffffff');XB.metal.setColorAt(XB.n,_xc);XB.n++}
+const _xh=new THREE.Euler(-.08,0,0);function heldBow(M,lv,y=1.18,z=.42){if(XB.n>=96)return;_xq.setFromEuler(_xh);_xm.compose(vp.set(-.08,y,z),_xq,vs.set(1.1,1.1,1.1));_xm.premultiply(M);XB.wood.setMatrixAt(XB.n,_xm);XB.metal.setMatrixAt(XB.n,_xm);_xc.set(lv>=3?LVC[lv-1]:'#ffffff');XB.metal.setColorAt(XB.n,_xc);XB.n++}
 function xbFlush(){for(const m of[XB.wood,XB.metal]){m.count=XB.n;m.instanceMatrix.needsUpdate=true}if(XB.metal.instanceColor)XB.metal.instanceColor.needsUpdate=true;XB.n=0}
 // fine weapons burn: from level 6 a flame of the level's colour licks along the blade (or the crossbow), fiercer at every level
 const FLM={m:new THREE.InstancedMesh(new THREE.OctahedronGeometry(.15,0),new THREE.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}),360),L:[]};FLM.m.count=0;FLM.m.frustumCulled=false;FLM.m.setColorAt(0,new THREE.Color());scene.add(FLM.m);
 function flameAt(x,y,z,lv,dt){const r=dt*[0,0,0,0,0,6,10,15,22,32][lv-1];let n=Math.floor(r)+(Math.random()<r%1?1:0);while(n-->0){if(FLM.L.length>=360)FLM.L.shift();FLM.L.push({x:x+(Math.random()-.5)*.14,y:y+(Math.random()-.5)*.3,z:z+(Math.random()-.5)*.14,vy:.9+Math.random()*1.1+(lv-6)*.2,t:0,life:.35+Math.random()*.3+(lv-6)*.04,c:new THREE.Color(LVC[lv-1]),s:.7+(lv-6)*.14})}}
 function flmDraw(dt){let k=0;for(let i=FLM.L.length-1;i>=0;i--){const f=FLM.L[i];f.t+=dt;if(f.t>f.life){FLM.L.splice(i,1);continue}f.y+=f.vy*dt;f.x+=(Math.random()-.5)*dt*.6;f.z+=(Math.random()-.5)*dt*.6;const k2=1-f.t/f.life;q.setFromAxisAngle(UP,f.t*9);m4.compose(vp.set(f.x,f.y,f.z),q,vs.set(f.s*k2,f.s*k2*1.7,f.s*k2));FLM.m.setMatrixAt(k,m4);tc.copy(f.c).multiplyScalar(.6+k2*.8);FLM.m.setColorAt(k,tc);k++}vs.set(1,1,1);FLM.m.count=k;FLM.m.instanceMatrix.needsUpdate=true;if(FLM.m.instanceColor)FLM.m.instanceColor.needsUpdate=true}
-function drawUnit(p,u,t,dt){const aim=!u.dead&&aiming(u),cls=aim?'okcu':'sovalye',sc=u.k===0?1.12:.94,wl=u.gunOp!=null?0:aim?bLv(p,u):wLv(p,u),near=Math.abs(u.x-cam.x)<60&&Math.abs(u.z-cam.z)<60&&!u.hid;
+// one body for every fighter: with the sword he cuts, and when he shoots the sword goes away and the crossbow comes into his hands
+function drawUnit(p,u,t,dt){const aim=!u.dead&&aiming(u),sc=u.k===0?1.12:.94,swl=u.gunOp!=null?0:wLv(p,u),bl=bLv(p,u),wl=aim?0:swl,near=Math.abs(u.x-cam.x)<60&&Math.abs(u.z-cam.z)<60&&!u.hid;
   q.setFromAxisAngle(UP,u.a);m4.compose(vp.set(u.x,u.y,u.z),q,vs.set(1,1,1));tc.copy(p.col);if(u.flash>0)tc.multiplyScalar(1+u.flash*1.6);if(u.hid&&p===ME)tc.multiplyScalar(.45);
-  let clip='idle',ph=t*.9+u.ph;if(u.dead){clip='die';ph=Math.min(.999,(t-(u.dieT||t))/.9)}else if(u.act){clip='atk';ph=Math.min(.999,u.act.t/u.act.dur);
+  let clip='idle',ph=t*.9+u.ph;if(u.dead){clip='die';ph=Math.min(.999,(t-(u.dieT||t))/.9)}
+  else if(u.act&&!aim){clip='atk';ph=Math.min(.999,u.act.t/u.act.dur);
     // two ways to swing, in turn: the cut across, and a rising backhand with a twist of the body and a step in
-    if(u.horse){}else if(u.act.v&&cls!=='okcu'){const k=Math.sin(ph*Math.PI);ph=.999-ph*.94;q2.setFromAxisAngle(UP,.5*k);m5.compose(vp.set(0,0,.35*k),q2,vs.set(1,1,1));m4.multiply(m5)}
-    else if(cls!=='okcu'&&!u.horse){q2.setFromAxisAngle(UP,-.22*Math.sin(ph*Math.PI));m5.compose(vp.set(0,0,.15*Math.sin(ph*Math.PI)),q2,vs.set(1,1,1));m4.multiply(m5)}}else if(u.mv>.6){clip='run';u.rp=((u.rp||0)+dt*u.mv/5.2)%1;ph=u.rp}
-  else if(aim)ph=.1;
+    if(u.horse){}else if(u.act.v){const k=Math.sin(ph*Math.PI);ph=.999-ph*.94;q2.setFromAxisAngle(UP,.5*k);m5.compose(vp.set(0,0,.35*k),q2,vs.set(1,1,1));m4.multiply(m5)}
+    else{q2.setFromAxisAngle(UP,-.22*Math.sin(ph*Math.PI));m5.compose(vp.set(0,0,.15*Math.sin(ph*Math.PI)),q2,vs.set(1,1,1));m4.multiply(m5)}}
+  else if(u.mv>.6){clip='run';u.rp=((u.rp||0)+dt*u.mv/5.2)%1;ph=u.rp}
+  // the kick of a shot: the shoulders jerk back a little
+  const kick=aim&&u.act?Math.max(0,1-u.act.t*5)*.12:0;
   if(u.horse&&!u.dead){slopeM(u,u.a,dt,m4);const g=gait(u,dt),st=hPush(g,g==='idle'?t/6.25+u.ph:u.gp,m4,u.coat);
-    const arc=cls==='okcu',rs=RS*sc;m5.compose(vp.set(0,st[0]+(arc?-.867*rs:RY),st[1]),q2.setFromAxisAngle(XA,st[2]),vs.set(rs,rs,rs));m6.copy(m4).multiply(m5);
-    chrPush(arc?'atliokcu':'binici',u.act||arc?'atk':'idle',u.act?(u.act.v&&!arc?.999-ph*.94:ph):arc?.1:.15,m6,tc,wl,u.k===0?3:p.lv.z);if(!arc&&near)backBow(m6,bLv(p,u),1);if(u.k===0){cmdRing(u,tc,t);banner(m6,p.col)}
-    if(near&&wl>=6){const a=u.a;flameAt(u.x-Math.cos(a)*.6+Math.sin(a)*.3,u.y+2.5,u.z+Math.sin(a)*.6+Math.cos(a)*.3,wl,dt)}return}
+    const rs=RS*sc;m5.compose(vp.set(0,st[0]+RY,st[1]),q2.setFromAxisAngle(XA,st[2]-kick),vs.set(rs,rs,rs));m6.copy(m4).multiply(m5);
+    chrPush('binici',u.act&&!aim?'atk':'idle',u.act&&!aim?(u.act.v?.999-ph*.94:ph):.15,m6,tc,wl,u.k===0?3:p.lv.z);if(near){if(aim)heldBow(m6,bl,1.2,.5);else backBow(m6,bl,1)}if(u.k===0){cmdRing(u,tc,t);banner(m6,p.col,.75,-.95)}
+    if(near&&(aim?bl:swl)>=6){const a=u.a,lv=aim?bl:swl;flameAt(u.x-Math.cos(a)*(aim?.05:.6)+Math.sin(a)*(aim?.9:.3),u.y+2.5,u.z+Math.sin(a)*(aim?.05:.6)+Math.cos(a)*(aim?.9:.3),lv,dt)}return}
   if(u.k===0&&!u.dead)cmdRing(u,tc,t);
-  if(sc!==1){m5.makeScale(sc,sc,sc);m4.multiply(m5)}chrPush(cls,clip,ph,m4,tc,wl,u.k===0?3:p.lv.z);if(u.k===0&&!u.dead)banner(m4,p.col);if(!aim&&!u.dead&&near)backBow(m4,bLv(p,u),sc);
-  if(near&&!u.dead&&wl>=6){const a=u.a,f=aim?.6:.3,sd=aim?.05:.5;for(const h of aim?[0]:[0,.35])flameAt(u.x-Math.cos(a)*sd+Math.sin(a)*(f+h*.6),u.y+(aim?1.35:.95+h)*sc+(u.act?.25:0),u.z+Math.sin(a)*sd+Math.cos(a)*(f+h*.6),wl,dt*(aim?1:.6))}}
+  if(sc!==1){m5.makeScale(sc,sc,sc);m4.multiply(m5)}if(kick){m5.makeRotationX(-kick);m4.multiply(m5)}chrPush('sovalye',clip,ph,m4,tc,wl,u.k===0?3:p.lv.z);if(u.k===0&&!u.dead)banner(m4,p.col);
+  if(!u.dead&&near){if(aim)heldBow(m4,bl);else backBow(m4,bl,sc)}
+  if(near&&!u.dead){const lv=aim?bl:swl;if(lv>=6){const a=u.a,f=aim?.75:.3,sd=aim?.05:.5;for(const h of aim?[0]:[0,.35])flameAt(u.x-Math.cos(a)*sd+Math.sin(a)*(f+h*.6),u.y+(aim?1.25:.95+h)*sc+(u.act&&!aim?.25:0),u.z+Math.sin(a)*sd+Math.cos(a)*(f+h*.6),lv,dt*(aim?1:.6))}}}
 let spectate=null;
 function draw(dt,t){
-  for(const p of PL){if(p.local)continue;for(const u of p.units){if(u.tx==null)continue;const k=Math.min(1,dt*7);u.x=lerp(u.x,u.tx,k);u.z=lerp(u.z,u.tz,k);u.y=Math.max(groundAt(u.x,u.z),-1.15);u.a+=angD(u.a,u.ta)*Math.min(1,dt*9);u.mv=u.rmv?5:0;u.flash=Math.max(0,u.flash-dt*4);if(u.act){u.act.t+=dt;if(u.act.t>=u.act.dur)u.act=null}}}
+  for(const p of PL){if(p.local)continue;for(const u of p.units){if(u.tx==null)continue;const k=Math.min(1,dt*7),ox=u.x,oz=u.z;u.x=lerp(u.x,u.tx,k);u.z=lerp(u.z,u.tz,k);u.y=Math.max(groundAt(u.x,u.z),-1.15);u.a+=angD(u.a,u.ta)*Math.min(1,dt*9);{const v=dt>0?Math.hypot(u.x-ox,u.z-oz)/dt:0;u.mv=lerp(u.mv||0,u.rmv?Math.max(v,u.rfast?4:1):Math.min(v,.5),Math.min(1,dt*6))}u.flash=Math.max(0,u.flash-dt*4);if(u.act){u.act.t+=dt;if(u.act.t>=u.act.dur)u.act=null}}}
   // camera: behind the commander; while he is down, over his soldiers or the castle
-  let F=ME.units[0];if(!F||F.dead){F=ME.units.find(u=>!u.dead)||null;if(!F){if(!spectate||spectate.dead){spectate=null;for(const p of PL){const u=p.units.find(o=>!o.dead);if(u){spectate=u;break}}}F=spectate}}
+  let F=ME.units[0];if(VIEW&&sqLead(VIEW))F=sqLead(VIEW);else if(!F||F.dead){F=ME.units.find(u=>!u.dead)||null;if(!F){if(!spectate||spectate.dead){spectate=null;for(const p of PL){const u=p.units.find(o=>!o.dead);if(u){spectate=u;break}}}F=spectate}}
   if(!F||!started){const C=CASTLES[ME.home??(((Math.floor(t/4)%CASTLES.length)+CASTLES.length)%CASTLES.length)];F={x:C.x,z:C.z,y:C.y}}
   cam.x=F.x;cam.z=F.z;camT.set(F.x,F.y+(F.horse?2.6:1.8),F.z);let d=started?cd:80;const yaw=started?cy:t*.06;
   // inside a castle the camera rises over the walls, so they never hide the army
@@ -868,8 +954,10 @@ function draw(dt,t){
   placeSun(F.x+Math.sin(started?cy:0)*-25,groundAt(F.x,F.z),F.z+Math.cos(started?cy:0)*-25);chrTime(t);if(chestDirty){chestDirty=false;drawChests(CS.map(c=>c.gold))}
   const z=zoneAt(t);drawZone(z,t);{const u=ME.units[0];$('mOut').style.display=started&&u&&!u.dead&&outside(u.x,u.z,z)?'block':'none'}
   let li=0;
-  for(const p of PL)for(const h of p.hs){if(!p.local&&h.tx!=null){const k=Math.min(1,dt*7);h.x=lerp(h.x,h.tx,k);h.z=lerp(h.z,h.tz,k);h.a+=angD(h.a,h.ta)*Math.min(1,dt*8)}if(h.rider!=null)continue;if(Math.hypot(h.x-F.x,h.z-F.z)>300)continue;
-    slopeM(h,h.a,dt,m4);let g=gait(h,dt);if(g==='idle'&&((t*.03+h.ph)%1)<.6)g='graze';hPush(g,g==='idle'?t/6.25+h.ph:g==='graze'?t/3.2+h.ph:h.gp,m4,h.coat,false)}
+  for(const p of PL)for(const h of p.hs){if(!p.local&&h.tx!=null){const k=Math.min(1,dt*4);h.x=lerp(h.x,h.tx,k);h.z=lerp(h.z,h.tz,k);h.a+=angD(h.a,h.ta)*Math.min(1,dt*6)}if(h.rider!=null){h.px=null;continue}
+    // the legs follow the ground really covered on screen: no sliding with still feet, no running on the spot
+    {const v=h.px==null||dt<=0?0:Math.hypot(h.x-h.px,h.z-h.pz)/dt;h.px=h.x;h.pz=h.z;h.vmv=lerp(h.vmv||0,Math.min(v,14),Math.min(1,dt*6))}if(Math.hypot(h.x-F.x,h.z-F.z)>300)continue;
+    slopeM(h,h.a,dt,m4);const mv0=h.mv;h.mv=h.vmv;let g=gait(h,dt);h.mv=mv0;if(g==='idle'&&((t*.03+h.ph)%1)<.6)g='graze';hPush(g,g==='idle'?t/6.25+h.ph:g==='graze'?t/3.2+h.ph:h.gp,m4,h.coat,false)}
   // the archers on the castle towers: one per tower the castle has paid for, drawing when it shoots
   for(const C of S.castles){const st=CS[C.k];if(st.ruined||Math.hypot(C.x-F.x,C.z-F.z)>260)continue;const ow=st.owner!=null?PL[st.owner]:null,n=ow?Math.min(4,1+ow.lv.k):2;
     for(let i=0;i<n;i++){if(st.ah[i]<=0)continue;const tp=C.tops[i],shot=st.shotI===i&&t-(st.shotT||-9)<.8;q.setFromAxisAngle(UP,shot?st.aim:C.a+[3.93,2.36,5.5,.79][i]);m4.compose(vp.set(tp.x,tp.y,tp.z),q,vs.set(1.3,1.3,1.3));vs.set(1,1,1);tc.copy(ow?ow.col:GREY);chrPush('okcu',shot?'atk':'idle',shot?(t-st.shotT)/.8:t*.8+i*.3,m4,tc,ow?1+ow.lv.s:1,0)}}
@@ -880,14 +968,17 @@ function draw(dt,t){
   const meC=ME.units[0];
   for(const p of PL)for(const u of p.units){const dd=Math.hypot(u.x-F.x,u.z-F.z);if(dd>300)continue;if(u.dead&&t-(u.dieT||t)>12)continue;if(u.hid&&!u.dead&&p!==ME&&(!meC||meC.dead||Math.hypot(u.x-meC.x,u.z-meC.z)>AMB_SEE*2))continue;drawUnit(p,u,t,dt);
     if(!u.dead&&dd<90&&li<24&&(u.k===0||u.hp<u.mhp)){vp.set(u.x,u.y+(u.horse?2.9:2.3)*(u.k===0?1.1:1),u.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1.1&&Math.abs(vp.y)<1.1){const L=label(li++);L.className='mLab';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';
-      const txt=u.k===0?`👑 ${p.name}`:'';const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;s.style.color='#'+p.col.getHexString();L.lastChild.style.width=u.k===0?'46px':'24px';L.lastChild.firstChild.style.width=clamp(u.hp/u.mhp*100,0,100)+'%';L.lastChild.firstChild.style.background=p===ME?'#5ad06a':'#e05a3a'}}}
+      const txt=u.k===0?`👑 ${p.name}`:'';const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;if(s.dataset.o)s.dataset.o='';s.style.color='#'+p.col.getHexString();L.lastChild.style.width=u.k===0?'46px':'24px';L.lastChild.firstChild.style.width=clamp(u.hp/u.mhp*100,0,100)+'%';L.lastChild.firstChild.style.background=p===ME?'#5ad06a':'#e05a3a'}}}
   // castle names and health
   for(const C of S.castles){const st=CS[C.k];const dd=Math.hypot(C.x-F.x,C.z-F.z);if(dd>230||li>=32)continue;vp.set(C.x,C.y+(st.ruined?6:27),C.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1.1&&Math.abs(vp.y)<1.1){const L=label(li++);L.className='mLab c';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';
-    const txt=(EN?C.en:C.ad)+(st.ruined?TL(' (yıkık)',' (ruined)'):st.owner===ME.ix?TL(' · senin',' · yours'):st.owner==null?TL(' · boş',' · empty'):'');const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;s.style.color=st.owner!=null?'#'+PL[st.owner].col.getHexString():'#f2ead8';L.lastChild.style.width='70px';L.lastChild.firstChild.style.width=clamp(st.hp/st.mhp*100,0,100)+'%';L.lastChild.firstChild.style.background=st.owner===ME.ix?'#5ad06a':'#e0a03a'}}
+    const txt=(EN?C.en:C.ad)+(st.ruined?TL(' (yıkık)',' (ruined)'):''),ow=st.ruined?'':st.owner===ME.ix?TL('senin','yours'):st.owner!=null?PL[st.owner].name:TL('boş','empty');const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;if(s.dataset.o!==ow)s.dataset.o=ow;s.style.color=st.owner!=null?'#'+PL[st.owner].col.getHexString():'#f2ead8';L.lastChild.style.width='70px';L.lastChild.firstChild.style.width=clamp(st.hp/st.mhp*100,0,100)+'%';L.lastChild.firstChild.style.background=st.owner===ME.ix?'#5ad06a':'#e0a03a'}}
+  // the names of the land: hills, valleys, brooks, shown when you are near them
+  for(const pl of PLACES){if(li>=34)break;const dd=Math.hypot(pl.x-F.x,pl.z-F.z);if(dd>170||dd<25)continue;vp.set(pl.x,groundAt(pl.x,pl.z)+16,pl.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1&&Math.abs(vp.y)<1){const L=label(li++);L.className='mLab pl';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';const txt=EN?pl.en:pl.ad,s2=L.firstChild;if(s2.textContent!==txt)s2.textContent=txt;if(s2.dataset.o)s2.dataset.o='';s2.style.color='';L.lastChild.style.width='0px'}}
+  {const dd=Math.hypot(ARENA.x-F.x,ARENA.z-F.z);if(dd<380&&li<35){vp.set(ARENA.x,ARENA.y+22,ARENA.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1&&Math.abs(vp.y)<1){const L=label(li++);L.className='mLab c';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';const txt=TL('⚔️ Büyük Arena','⚔️ The Great Arena'),s2=L.firstChild;if(s2.textContent!==txt)s2.textContent=txt;if(s2.dataset.o)s2.dataset.o='';s2.style.color='#ffd36a';L.lastChild.style.width='0px'}}}
   for(const o of CHESTS){if(o.taken||li>=36)continue;const dd=Math.hypot(o.x-F.x,o.z-F.z);if(dd>30)continue;vp.set(o.x,groundAt(o.x,o.z)+1.7,o.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1.1&&Math.abs(vp.y)<1.1){const L=label(li++);L.className='mLab c';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';
-    const txt=o.k==='top'?TL('💣 Gizli top','💣 Hidden cannon'):(o.lv>=10?'✨':WICON(o.k))+' '+WNAME(o.k)+' · '+TL('Sv ','Lv ')+o.lv;const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;s.style.color=LVC[o.lv-1];L.lastChild.style.width='0px'}}
+    const txt=o.k==='top'?TL('💣 Gizli top','💣 Hidden cannon'):(o.lv>=10?'✨':WICON(o.k))+' '+WNAME(o.k)+' · '+TL('Sv ','Lv ')+o.lv;const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;if(s.dataset.o)s.dataset.o='';s.style.color=LVC[o.lv-1];L.lastChild.style.width='0px'}}
   for(const o of drops){if(li>=40)break;const dd=Math.hypot(o.x-F.x,o.z-F.z);if(dd>40)continue;vp.set(o.x,Math.max(groundAt(o.x,o.z),0)+1.6,o.z).project(camera);if(vp.z<1&&Math.abs(vp.x)<1.1&&Math.abs(vp.y)<1.1){const L=label(li++);L.className='mLab c';L.style.display='block';L.style.left=((vp.x+1)/2*innerWidth)+'px';L.style.top=((1-vp.y)/2*innerHeight)+'px';
-    const txt=WICON(o.k)+' '+WNAME(o.k)+' · '+TL('Sv ','Lv ')+o.lv;const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;s.style.color=LVC[o.lv-1];L.lastChild.style.width='0px'}}
+    const txt=WICON(o.k)+' '+WNAME(o.k)+' · '+TL('Sv ','Lv ')+o.lv;const s=L.firstChild;if(s.textContent!==txt)s.textContent=txt;if(s.dataset.o)s.dataset.o='';s.style.color=LVC[o.lv-1];L.lastChild.style.width='0px'}}
   for(let i=li;i<labs.length;i++)if(labs[i])labs[i].style.display='none';
   {const L=[];for(const p of PL){if(p.out)continue;for(const g of p.guns){if(!p.local&&g.tx!=null){const k=Math.min(1,dt*6);const ox=g.x,oz=g.z;g.x=lerp(g.x,g.tx,k);g.z=lerp(g.z,g.tz,k);g.a+=angD(g.a,g.ta)*Math.min(1,dt*6);g.wh+=Math.hypot(g.x-ox,g.z-oz)/.6}if(Math.abs(g.x-F.x)<320&&Math.abs(g.z-F.z)<320)L.push(g)}}for(const g of GUNCACHE)if(!g.c.taken&&Math.abs(g.x-F.x)<320&&Math.abs(g.z-F.z)<320)L.push(g);cannonsDraw(L,t)}
   bannerFlush();xbFlush();flmDraw(dt);dropsDraw(t);LMK.tick(t);for(const f of LMK.fires)if(Math.random()<dt*1.5&&Math.abs(f.x-cam.x)<160&&Math.abs(f.z-cam.z)<160)smokeAt(f.x,groundAt(f.x,f.z)+1.2,f.z,1,1.1,'#8d8880');RING.count=ringN;RING.instanceMatrix.needsUpdate=true;if(RING.instanceColor)RING.instanceColor.needsUpdate=true;ringN=0;
@@ -900,7 +991,8 @@ function draw(dt,t){
 
 // ---------- HUD ----------
 function hud(t){
-  const z=zoneAt(t),alive=alivePlayers().length;let zt='';if(t<SETUP_T)zt=TL(`Başlıyor: ${Math.ceil(SETUP_T-t)}`,`Starting in ${Math.ceil(SETUP_T-t)}`);else if(z.h>0){const s=Math.ceil(z.wait);zt=z.shr?TL(`Alan daralıyor! ${s} sn`,`The ring is closing! ${s} s`):TL(`Alan ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} sonra daralır`,`Ring closes in ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`)}
+  {const dv=$('mDuel'),on=duelOk()&&!ME.out;dv.style.display=on||(DUEL&&inDuel(ME))?'':'none';dv.classList.toggle('pulse',on);$('mEye').style.display=started&&!ME.out&&ME.units.some(u=>u.k>0&&!u.dead)?'':'none'}
+  const z=zoneAt(t),alive=alivePlayers().length;let zt='';if(t<SETUP_T)zt=TL(`Başlıyor: ${Math.ceil(SETUP_T-t)}`,`Starting in ${Math.ceil(SETUP_T-t)}`);else if(z.wait<=0&&!z.shr)zt=TL('⚔️ Son alan: Büyük Arena','⚔️ Final ground: the Great Arena');else if(z.h>0){const s=Math.ceil(z.wait);zt=z.shr?TL(`Alan daralıyor! ${s} sn`,`The ring is closing! ${s} s`):TL(`Alan ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} sonra daralır`,`Ring closes in ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`)}
   const u=ME.units[0];if(started&&u&&u.dead&&ME.respawn>t)zt=TL(`Komutan ${Math.ceil(ME.respawn-t)} sn sonra kalede dirilir`,`Commander returns in ${Math.ceil(ME.respawn-t)} s`);
   const top=SMALL?`👑 ${alive} · ⚔️ ${ME.kills}<small>${zt}</small>`:`${TL('Komutan','Commanders')}: ${alive} · ${TL('Yendiğin','Beaten')}: ${ME.kills}<small>${zt}</small>`;if($('mTop').innerHTML!==top)$('mTop').innerHTML=top;
   $('mName').textContent=`👑 ${ME.name}${ME.home!=null?' · '+(EN?CASTLES[ME.home].en:CASTLES[ME.home].ad):''}`;
@@ -909,7 +1001,7 @@ function hud(t){
   {const g=Math.floor(ME.gold);if($('mGold').dataset.g!=g){$('mGold').dataset.g=g;$('mGold').innerHTML=`${g}<i class="au"></i>`}}
   for(const id of['mAct','mCmd','mGrp','mSide','mHp','mGold'])$(id).style.display=started&&!ME.out?'':'none';$('mJoyH').style.display=started&&!ME.out&&!joy&&matchMedia('(pointer:coarse)').matches?'':'none';
   {const g=started&&!ME.out?gunNear(ME):null,tb=$('mTow'),c0=ME.units[0];tb.style.display=g||gunMode?'':'none';if(g||gunMode){const tx=gunMode?TL('Çık','Leave'):g.tow===0?TL('Çöz','Unhitch'):c0&&c0.horse?TL('Bağla','Hitch'):TL('Kullan','Use');if(tb.lastChild.textContent!==tx)tb.lastChild.textContent=tx;tb.firstChild.textContent=gunMode?'🚪':c0&&c0.horse||g.tow===0?'💣':'🎯'}}
-  {const c0=ME.units[0],rb=$('mRide'),near=c0&&!c0.dead&&(freeHorse(ME,c0.x,c0.z,4.5)||foeHorse(ME,c0.x,c0.z,4.5)),can=c0&&!c0.dead&&(c0.horse||near||ME.hs.some(h=>h.rider==null));rb.style.display=can?'':'none';if(can){const tx=c0.horse?TL('İn','Dismount'):near?TL('Bin','Mount'):ME.hs.some(h=>h.call!=null)?TL('Geliyor','Coming'):TL('Çağır','Call');if(rb.lastChild.textContent!==tx)rb.lastChild.textContent=tx}}
+  {const c0=ME.units[0],rb=$('mRide'),near=c0&&!c0.dead&&(freeHorse(ME,c0.x,c0.z,4.5)||foeHorse(ME,c0.x,c0.z,4.5)),can=c0&&!c0.dead&&(c0.horse||near||ME.hs.some(h=>h.rider==null));rb.style.display=can?'':'none';if(can){const tx=ME.tame?`${Math.round(ME.tame.t/1.8*100)}%`:c0.horse?TL('İn','Dismount'):near?TL('Bin','Mount'):ME.hs.some(h=>h.call!=null)?TL('Geliyor','Coming'):TL('Çağır','Call');if(rb.lastChild.textContent!==tx)rb.lastChild.textContent=tx}}
   if(ME.capK!=null&&CS[ME.capK].cap){const c=CS[ME.capK];$('mTop').querySelector('small').textContent=TL(`🚩 Kale alınıyor: %${Math.round(c.cap.t/CAP_T*100)} — avluda kal`,`🚩 Taking the castle: ${Math.round(c.cap.t/CAP_T*100)}% — hold the yard`)}
   if(panel&&panel.draw)panel.draw();if(setup&&setup.draw)setup.draw();
   drawMini();if(mapOpen)mapOpen.draw();
@@ -925,7 +1017,7 @@ function tick(h,t){keyInput();
   for(const p of PL){if(!p.local||p.out)continue;
     const c0=p.units[0],sk=c0&&c0.dead?spawnCastle(p):null;if(c0&&c0.dead&&p.respawn&&t>=p.respawn&&sk!=null){p.respawn=0;p.home=sk;const y=S.castles[sk].yard;c0.dead=false;c0.horse=false;c0.hp=c0.mhp=UNIT[p.cmd].hp;c0.x=y.x;c0.z=y.z;c0.y=groundAt(y.x,y.z);c0.act=null;if(p===ME)tip(TL('Komutanın kalede dirildi','Your commander is back at the castle'),2)}
     else if(c0&&c0.dead&&sk==null&&!p.castles.some(k=>!CS[k].ruined))eliminate(p)
-    for(const u of p.units)stepUnit(p,u,h,t);horseTick(p,h);gunTick(p,h);captureTick(p,h);lootTick(p);siteTick(p);dropTick(p)}
+    for(const u of p.units){stepUnit(p,u,h,t);if(u.tame)tameStep(p,u,u.tame,h)}if(p.tame&&p.units[0])tameStep(p,p.units[0],p.tame,h);horseTick(p,h);gunTick(p,h);captureTick(p,h);lootTick(p);siteTick(p);dropTick(p)}
   fireTick(h);cannonsTick(h,t);boomTick(h);
   // castles: the towers shoot, the ring wears down castles left outside it
   const z=zoneAt(t);for(const c of CS){if(!castleLocal(c)||c.ruined)continue;castleDefend(c,h);if(c.owner!=null){c.art+=h;if(c.art>40){c.art=0;const i=c.ah.findIndex((v,j)=>v<=0&&j<archN(c));if(i>=0){c.ah[i]=ARCH_HP;send('ar',{c:c.k,i})}}}const C=CASTLES[c.k];if(outside(C.x,C.z,z)&&c.owner!=null)hurtCastle(c,h*z.d*4,null)}
@@ -940,15 +1032,16 @@ function tick(h,t){keyInput();
     if(hit)bolts.splice(i,1)}}
 function sim(){const now=performance.now(),dt=Math.min(.25,(now-lastSim)/1000);lastSim=now;const t=gtime();
   for(let r=dt;r>1e-4;r-=.05)tick(Math.min(r,.05),t);
-  if(hold.on)action();
+  if(hold.on)action();squadTick();
+  if(DUEL&&(gtime()-DUEL.t0>240||PL[DUEL.a].out||PL[DUEL.b].out)){feed(TL('⚔️ Arena düellosu sonuçsuz bitti','⚔️ The arena duel ended undecided'));DUEL=null}
   planAcc+=dt;if(planAcc>=1&&started){planAcc=0;for(const p of PL)if(p.bot&&p.local)botPlan(p,t)}
   netAcc+=dt;if(netAcc>=.125){netAcc=0;netN++;netTick(netN%2===0)}
-  hostAcc+=dt;if(hostAcc>=1){hostAcc=0;if(REJ&&!REJ.synced&&started&&REJ.tries++<20&&REJ.tries%2===0)send('rq',{});if(Math.floor(t)%2===0)saveMatch();if(!solo)pickHost();if(!solo&&iAmHost()&&t<SETUP_T+3)send('own',{o:CS.map(c=>c.owner)})}
+  hostAcc+=dt;if(hostAcc>=1){hostAcc=0;if(iAmHost()&&duelOk()&&Math.random()<.03)botDuel();if(REJ&&!REJ.synced&&started&&REJ.tries++<20&&REJ.tries%2===0)send('rq',{});if(Math.floor(t)%2===0)saveMatch();if(!solo)pickHost();if(!solo&&iAmHost()&&t<SETUP_T+3)send('own',{o:CS.map(c=>c.owner)})}
   hudAcc+=dt;if(hudAcc>=.25){hudAcc=0;hud(t)}}
 setInterval(sim,40);
 let lastF=performance.now(),fps=60,slowT=0,fastT=0,dpr=renderer.getPixelRatio();const DPR0=dpr;
-function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=Math.min(.1,(now-lastF)/1000);lastF=now;fps=lerp(fps,1/Math.max(dt,.001),.05);slowT=fps<(SMALL?45:30)?slowT+dt:0;fastT=fps>55?fastT+dt:0;if(slowT>3&&dpr>1){dpr=Math.max(1,dpr-.25);renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight,false);slowT=0}else if(fastT>8&&dpr<DPR0){dpr=Math.min(DPR0,dpr+.25);renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight,false);fastT=0}
+function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=Math.min(.1,(now-lastF)/1000);lastF=now;fps=lerp(fps,1/Math.max(dt,.001),.05);slowT=fps<(SMALL?45:30)?slowT+dt:0;fastT=fps>55?fastT+dt:0;if(slowT>3&&dpr>1){dpr=Math.max(1,dpr-.25);renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight,false);slowT=0}else if(slowT>5&&dpr<=1&&S.sun.castShadow){S.sun.castShadow=false;slowT=0}     // still dragging at the lowest sharpness: the shadows goelse if(fastT>8&&dpr<DPR0){dpr=Math.min(DPR0,dpr+.25);renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight,false);fastT=0}
   try{draw(dt,gtime())}catch(e){console.error(e)}}
 requestAnimationFrame(frame);
-window.__M={enterGun,leaveGun,gunFire,ruin,foeHorse,toggleTow,gunNear,_T,fx:{craterAdd,fireAdd,shellAdd,explodeFx},setHorse,buy,groundAt,siteVia,CHESTS,SITES,giveWeapon,siteAt,viaGate,localIn,fast:sec=>{for(let i=0;i<sec*20;i++){T0-=50;const t=gtime();tick(.05,t);if(i%20===0&&started)for(const p of PL)if(p.bot&&p.local)botPlan(p,t);if(i%5===0)hud(t)}},cam:(a,b,c)=>{cy=a;cp=b;cd=c},skip:s=>{T0-=s*1000},PL,ME,CS,S,zoneAt,gtime,action,input,setMode,buy,tapOrder,wantCastle,setHorse,mount,collide,nodesNear,get LMK(){return LMK},get guide(){return guide}};
+window.__M={startDuel,openDuel,toggleView,get DUEL(){return DUEL},enterGun,leaveGun,gunFire,ruin,foeHorse,toggleTow,gunNear,_T,fx:{craterAdd,fireAdd,shellAdd,explodeFx},setHorse,buy,groundAt,siteVia,CHESTS,SITES,giveWeapon,siteAt,viaGate,localIn,fast:sec=>{for(let i=0;i<sec*20;i++){T0-=50;const t=gtime();tick(.05,t);if(i%20===0&&started)for(const p of PL)if(p.bot&&p.local)botPlan(p,t);if(i%5===0)hud(t)}},cam:(a,b,c)=>{cy=a;cp=b;cd=c},skip:s=>{T0-=s*1000},PL,ME,CS,S,zoneAt,gtime,action,input,setMode,buy,tapOrder,wantCastle,setHorse,mount,collide,nodesNear,get LMK(){return LMK},get guide(){return guide}};
 window.READY=true;

@@ -41,8 +41,11 @@ export const CASTLES=(()=>{const R=rng(9001),out=[];let guard=0,md=330;
     out.push({x,z,y:(lo+hi)/2+.4,ad:CN_[out.length],en:CNE[out.length],k:out.length,a:Math.round(R()*4)*Math.PI/2})}
   return out})();
 // ground under and round each castle is levelled (the castle stands on a pad, the land eases into it)
+// the Great Arena near the middle of the land: the last commanders meet there. The ground under it is levelled flat
+export const ARENA={x:-30,z:-70,r:55,R:75,y:9.3};
 export function height(x,z){let h=rawHeight(x,z);
   for(const c of CASTLES){const dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz>48*48)continue;const d=Math.max(Math.abs(dx),Math.abs(dz)),w=smooth(46,24,d);if(w>0)h=lerp(h,c.y,w)}
+  {const dx=x-ARENA.x,dz=z-ARENA.z,d2=dx*dx+dz*dz;if(d2<100*100){const w=smooth(100,ARENA.R+3,Math.sqrt(d2));if(w>0)h=lerp(h,ARENA.y,w)}}
   return h}
 export function slope(x,z){const d=1.5;return Math.hypot(height(x+d,z)-height(x-d,z),height(x,z+d)-height(x,z-d))/(2*d)}
 
@@ -79,7 +82,7 @@ export const NODE=[
 export function nodeAt(ci,cj){
   const x0=-HALF+ci*CELL,z0=-HALF+cj*CELL,r1=hash(ci,cj,101),r2=hash(ci,cj,202),r3=hash(ci,cj,303);
   const x=x0+2+r2*(CELL-4),z=z0+2+r3*(CELL-4);
-  if(BOX(x,z)>HALF-25)return null;for(const c of CASTLES)if(Math.abs(x-c.x)<36&&Math.abs(z-c.z)<36)return null;
+  if(BOX(x,z)>HALF-25||Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.R+10)return null;for(const c of CASTLES)if(Math.abs(x-c.x)<36&&Math.abs(z-c.z)<36)return null;
   const h=height(x,z);if(h<1.2)return null;const sl=slope(x,z);if(sl>1.05)return null;
   const w=wetK(x,z),e=edgeK(x,z),rk=rangeK(x,z),forest=smooth(-.08,.32,w)*(1-smooth(95,130,h));
   const rocky=clamp(smooth(22,70,h)*.7+rk*.5+smooth(-.1,-.45,w)*.35+e*.4,0,1);

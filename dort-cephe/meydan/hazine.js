@@ -4,8 +4,8 @@
    (the ring closes there) and in hidden places. Where they stand and what they hold comes from the match seed,
    so it changes every match and nobody can learn a route by heart. */
 import * as THREE from 'three';
-import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES} from './dunya.js?v=20261130a';
-import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261130a';
+import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES,ARENA} from './dunya.js?v=20261130b';
+import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261130b';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const CENTER_R=360;          // castles this near the middle can't be chosen at the start
 export const LVC=['#a7a7a7','#c4ccd6','#e8eef6','#8fb4ff','#5d8dff','#ffe08a','#ffc23a','#ffa81e','#ff4a3a','#c38cff'];   // level colours 1..10
@@ -14,7 +14,7 @@ const DIM={kale:{hw:8,hd:8},ev:{hw:4.6,hd:3.6},harabe:{hw:0,hd:0},gizli:{hw:0,hd
 export function makeSites(seed){const R=rng((seed^0x5eed1234)>>>0),out=[];let guard=0;
   while(out.length<50&&guard++<30000){const x=(R()-.5)*(HALF*2-320),z=(R()-.5)*(HALF*2-320),h=height(x,z);
     if(h<3||h>80||slope(x,z)>.32||lakeK(x,z)>0||edgeK(x,z)>.02)continue;
-    if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<75))continue;if(out.some(o=>Math.hypot(o.x-x,o.z-z)<105))continue;
+    if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<75)||Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.R+30)continue;if(out.some(o=>Math.hypot(o.x-x,o.z-z)<105))continue;
     const d=Math.hypot(x,z),forest=wetK(x,z)>.12,r=R();
     const kind=forest&&r<.45?'gizli':r<.66?'kale':r<.86?'ev':'harabe';
     const base=d<CENTER_R?7:d<650?4:d<900?2:1,hid=kind==='gizli'||kind==='harabe';
@@ -52,7 +52,7 @@ export function makeSites(seed){const R=rng((seed^0x5eed1234)>>>0),out=[];let gu
     o.chests.push({i:o.i,j:0,x,z,a:o.a,lv:far===0?10:7+Math.floor(R2()*3),taken:false,props:0});out.push(o);far++}
   // three field cannons hidden in out-of-the-way places: the first commander to reach one takes it
   let guns=0;g2=0;while(guns<3&&g2++<40000){const a=R2()*6.283,d=420+R2()*620,x=Math.cos(a)*d,z=Math.sin(a)*d,h=height(x,z);
-    if(h<3||h>70||slope(x,z)>.22||lakeK(x,z)>0||edgeK(x,z)>.01||wetK(x,z)<.06)continue;if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<90)||out.some(o=>Math.hypot(o.x-x,o.z-z)<80))continue;
+    if(h<3||h>70||slope(x,z)>.22||lakeK(x,z)>0||edgeK(x,z)>.01||wetK(x,z)<.06)continue;if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<90)||Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.R+30||out.some(o=>Math.hypot(o.x-x,o.z-z)<80))continue;
     const o={i:out.length,x,z,y:groundAt(x,z),a:R2()*6.283,kind:'gizli',base:5,chests:[],segs:[],gates:[]};o.W=(lx,lz)=>({x:o.x+lx*Math.cos(o.a)+lz*Math.sin(o.a),z:o.z-lx*Math.sin(o.a)+lz*Math.cos(o.a)});o.L=(X,Z)=>{const dx=X-o.x,dz=Z-o.z,c=Math.cos(o.a),s=Math.sin(o.a);return{x:dx*c-dz*s,z:dx*s+dz*c}};
     o.chests.push({i:o.i,j:0,x:x+Math.cos(o.a)*2.6,z:z-Math.sin(o.a)*2.6,a:o.a,lv:5,taken:false,props:0,k:'top'});out.push(o);guns++}
   // every weapon is a sword or a crossbow

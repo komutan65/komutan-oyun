@@ -1,7 +1,7 @@
 /* Büyük Harita — field cannons: the gun on its carriage, the balls in flight, and what they leave behind:
    scorched craters and fires that burn for a while. Drawing only; the rules live in oyun.js. */
 import * as THREE from 'three';
-import {S,groundAt,merge,col} from './sahne.js?v=20261130a';
+import {S,groundAt,merge,col} from './sahne.js?v=20261130b';
 const CAP=48;
 let T=null;
 const m4=new THREE.Matrix4(),m5=new THREE.Matrix4(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),vp=new THREE.Vector3(),vs=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),XA=new THREE.Vector3(1,0,0),ZA=new THREE.Vector3(0,0,1),tc=new THREE.Color();
