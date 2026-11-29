@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261124a';
-import {loadHorses} from './meydan/at.js?v=20261124a';
+import {SES} from './ses.js?v=20261130a';
+import {loadHorses} from './meydan/at.js?v=20261130a';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -11,7 +11,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='53';
+let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='54';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -1279,14 +1279,22 @@ let gfxMode='yuksek';try{const g=localStorage.getItem('cephe_gfx');if(GFX[g])gfx
 let DPR=Math.min(GFX[gfxMode].dpr[SMALL?0:1],devicePixelRatio||1),DPR0=DPR,frameCap=GFX[gfxMode].cap;renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.02;     // bright and colourful, like a board-game diorama, instead of a filmic grey-down
-const scene=new THREE.Scene();const SKY=new THREE.Color('#8ccbf0');scene.background=SKY;scene.fog=new THREE.Fog(SKY,430,1250);
+let SKYT=null;const scene=new THREE.Scene();const SKY=new THREE.Color('#8ccbf0');scene.background=SKY;scene.fog=new THREE.Fog(SKY,430,1250);
 const camera=new THREE.PerspectiveCamera(62,1,1,2500);
 scene.add(new THREE.HemisphereLight('#e4f4ff','#7d6a4c',1.05));
 {const fill=new THREE.DirectionalLight('#bcd4ff',.55);fill.position.set(160,90,-140);scene.add(fill)}     // a cool fill from the far side so shapes stay rounded in the shade
 // a sky dome: deep blue overhead fading to a pale haze at the horizon, with a warm glow round the sun
 {const g=new THREE.SphereGeometry(1600,32,16),m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:new THREE.Vector3(-175,185,125).normalize()}},
   vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-  fragmentShader:'uniform vec3 sd;varying vec3 vD;void main(){float h=clamp(vD.y,0.,1.);vec3 top=vec3(.33,.58,.86),hor=vec3(.70,.84,.94);vec3 c=mix(hor,top,pow(h,.55));float s=max(dot(vD,sd),0.);c+=vec3(1.,.85,.6)*(pow(s,40.)*.6+pow(s,6.)*.12);gl_FragColor=vec4(c,1.);}'});
+  // soft white clouds drift slowly across it, lit from the sun's side
+  fragmentShader:`uniform vec3 sd;uniform float uT;varying vec3 vD;
+    float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+    float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.03+vec2(4.1,2.7);a*=.5;}return v;}
+    void main(){float h=clamp(vD.y,0.,1.);vec3 top=vec3(.33,.58,.86),hor=vec3(.70,.84,.94);vec3 c=mix(hor,top,pow(h,.55));float s=max(dot(vD,sd),0.);c+=vec3(1.,.85,.6)*(pow(s,40.)*.6+pow(s,6.)*.12);
+      if(vD.y>0.){vec2 uv=vD.xz/(vD.y+.12)*1.3+vec2(uT*.006,uT*.0025);float cl=fb(uv),cov=smoothstep(.52,.8,cl)*smoothstep(.0,.2,vD.y);float lit=clamp(fb(uv+sd.xz*.07)-cl+.55,0.,1.);
+        vec3 cc=mix(vec3(.66,.71,.79),vec3(1.,.99,.97),lit)+vec3(1.,.86,.62)*pow(s,8.)*.3;c=mix(c,cc,cov*.85);}
+      gl_FragColor=vec4(c,1.);}`});m.uniforms.uT={value:0};SKYT=m.uniforms.uT;
  const sky=new THREE.Mesh(g,m);sky.frustumCulled=false;sky.renderOrder=-1;sky.onBeforeRender=(r,sc,cam)=>sky.position.copy(cam.position);scene.add(sky)}
 const sun=new THREE.DirectionalLight('#fff1d2',2.85);sun.position.set(-175,185,125);sun.castShadow=true;
 const small=Math.min(innerWidth,innerHeight)<700;
@@ -3451,7 +3459,7 @@ function frameBody(t){
   for(let i=floats.length-1;i>=0;i--){floats[i].t+=dt/1.1;if(floats[i].t>=1)floats.splice(i,1)}
   for(let i=marks.length-1;i>=0;i--){marks[i].t-=dt;if(marks[i].t<=0)marks.splice(i,1)}
   ambAcc+=dt;if(ambAcc>.3){ambAcc=0;ambience()}
-  waterU.t.value=t/1000;if(waterM)waterM.position.y=Math.sin(t/1400)*.06;applyCam(dt);drawUnits(dt);drawFx(dt);drawRipples(dt);
+  waterU.t.value=t/1000;if(SKYT)SKYT.value=t/1000;if(waterM)waterM.position.y=Math.sin(t/1400)*.06;applyCam(dt);drawUnits(dt);drawFx(dt);drawRipples(dt);
   // shadows are redrawn every second picture unless the view moved; at 60 a second nobody sees the difference
   {const moved=!sunAt.equals(sun.target.position);sunAt.copy(sun.target.position);sun.shadow.needsUpdate=moved||fno%2===0}
   renderer.render(scene,camera);drawOverlay();
@@ -3476,4 +3484,4 @@ await (async function warmUp(){
   for(const T of TPL.values())T.dirty=T.mem=true;
 })();
 requestAnimationFrame(frame);
-window.__O={bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view};
+window.__O={get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view};
