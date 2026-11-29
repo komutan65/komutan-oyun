@@ -4,10 +4,10 @@
 const SB_URL='https://nddrlxchgftfkatvjars.supabase.co',SB_KEY='sb_publishable_UPrbICwh6Zm6bAGalUPPUw_oo9asXec';
 const FILL_MS=20000;let MAXP=4;
 const $=id=>document.getElementById(id);
-const sb=(window.ARENA_TEST&&window.ARENA_TEST.client)||window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
+const sb=(window.ARENA_TEST&&window.ARENA_TEST.client)||window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:30}}});
 // a new match picked from the in-game settings comes back here and starts straight away, same players, same ids
 let AUTO=null;try{AUTO=JSON.parse(sessionStorage.getItem('cephe_auto')||'null');sessionStorage.removeItem('cephe_auto')}catch(e){}
-const id=AUTO&&typeof AUTO.id==='string'?AUTO.id:Math.random().toString(36).slice(2,12);
+let id=AUTO&&typeof AUTO.id==='string'?AUTO.id:Math.random().toString(36).slice(2,12);
 const Q=new URLSearchParams(location.search),invite=Q.get('oda');
 let duel=Q.get('m')==='2',big=Q.get('m')==='big';try{if(!Q.get('m')&&localStorage.getItem('cephe_mod')==='big'){big=true;localStorage.removeItem('cephe_mod')}}catch(e){}
 let ch=null,joinedAt=0,timer=null,started=false,code=null,host=false,lookT=0;
@@ -73,7 +73,7 @@ async function enter(m){
   started=true;clearInterval(timer);
   try{if(ch){await ch.untrack();sb.removeChannel(ch)}}catch(e){}
   onlineAt(m.tutorial?'egitim':'oyun');
-  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,seed:m.seed>>>0,t0:+m.t0||0};
+  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
   try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261124a')}else{await import('./oyun.js?v=20261124a');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
@@ -139,6 +139,14 @@ function setMode(d,b){if(!b)lastDuel=!!d;
 $('m4').onclick=e=>{e.stopPropagation();setMode(false,false)};$('m2').onclick=e=>{e.stopPropagation();setMode(true,false)};if($('mcK'))$('mcK').onclick=()=>{if(big)setMode(lastDuel,false)};if($('m20'))$('m20').onclick=()=>setMode(false,true);
 for(const b of document.querySelectorAll('#lLang button'))b.onclick=()=>{LANG=b.dataset.l;try{localStorage.setItem('cephe_dil',LANG)}catch(e){}applyLang()};
 applyLang();
+// a match this device dropped out of (a crash, a refresh, a lost connection) can be joined again for two minutes
+{let S=null;try{S=JSON.parse(localStorage.getItem('cephe_mac')||'null')}catch(e){}
+  const fresh=S&&S.m&&Array.isArray(S.m.players)&&typeof S.id==='string'&&Date.now()-S.at<115000&&S.m.players.some(p=>p&&p.id===S.id);
+  if(fresh&&!(AUTO&&AUTO.m)){const b=$('lBack2'),left=()=>Math.max(0,Math.ceil((115000-(Date.now()-S.at))/1000));
+    const show=()=>{const n=left();if(!n||started){b.hidden=true;clearInterval(tk);return}b.innerHTML=L('⟲ Maça geri dön','⟲ Rejoin your match')+`<small>${S.m.big?L('Büyük Harita','Big Map'):S.m.duel?'1v1':L('4 kişilik','4 players')} · ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}</small>`};
+    b.hidden=false;show();const tk=setInterval(show,1000);
+    b.onclick=()=>{clearInterval(tk);b.hidden=true;id=S.id;$('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;$('lCancel').hidden=true;$('lStatus').textContent=L('Maça bağlanılıyor…','Joining your match…');enter(Object.assign({},S.m,{rejoin:S.st||{}}))}}
+  else if(S&&!fresh)try{localStorage.removeItem('cephe_mac')}catch(e){}}
 if(AUTO&&AUTO.m){$('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;$('lCancel').hidden=true;enter(AUTO.m)}
 else if(invite&&/^[a-zA-Z0-9]{4,12}$/.test(invite)){$('lHome').hidden=true;$('lMode').hidden=true;$('lFriends').hidden=false;$('lCode').value=invite.toUpperCase()}
 })();

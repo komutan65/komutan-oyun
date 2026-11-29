@@ -164,7 +164,10 @@ function nav(a,b,m=navMask()){
   while(i<all.length-1){let j=all.length-1;while(j>i+1&&!clearLine(m,all[i],all[j]))j--;out.push(all[j]);i=j}
   return out;
 }
-function navRoute(pts){const m=navMask(),out=[pts[0]];for(let i=1;i<pts.length;i++){const l=nav(pts[i-1],pts[i],m);if(!l)continue;out.push(...l.slice(1))}return out}
+function navRoute(pts){const m=navMask(),out=[pts[0]];for(let i=1;i<pts.length;i++){const l=nav(out[out.length-1],pts[i],m);if(!l)continue;out.push(...l.slice(1))}return out}
+// a walking route that crosses water where no bridge stands (a bridge fell since it was drawn) is walked round by land, or as far as land goes
+function landSafe(pts){const m=navMask();let ok=true;for(let i=1;i<pts.length&&ok;i++)if(!clearLine(m,pts[i-1],pts[i])){const a=pts[i-1],b=pts[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/2);for(let k=0;k<=n;k++){const x=lerp(a.x,b.x,k/n),z=lerp(a.z,b.z,k/n);if(shoreOf(x,z)<WL&&!onDeckFixed(x,z)&&!bridges.some(o=>segD(x,z,o)<3.6)){ok=false;break}}}
+  if(ok)return pts;const r=navRoute(pts);return r.length>=2?r:[pts[0],{x:pts[0].x+.01,z:pts[0].z}]}
 // sailing routes: open water only (not the inner rivers), on a grid that reaches out to the far shore
 const SC=5,SN=(VIEW*2/SC|0)+1;let seaM=null;
 let seaMS=null;
@@ -452,6 +455,7 @@ function sendUnit(D,to,type,o){
   const R=P[to];if(!R||R.dead||(R===D&&type!=='fuze')||(R!==D&&allied(D.seat,to)))return false;
   if(UNITS[type].yol==='kara'&&!(o&&o.via)&&!landRoute(D.seat,to,0))return false;
   if(!built&&R.units.length+R.remote.size>150)return false;
+  if(!local(R)&&R.gone){if(D===ME)tip(EN?`${R.name} has dropped out: wait for them to come back`:`${R.name} oyundan düştü, dönmesini bekle`);return false}
   if(type==='ucak'&&!built&&D.rwState!==2)return false;
   if(type==='ucak'&&!built){if(D.hg)return false;D.money-=U.cost;D.hg={t:PLANE_T,T:PLANE_T,to,ln:runOk(o)||runFor(D.seat,to)};return true}   // a bomber is built, then takes off by itself for the run its owner chose
   if(type==='fuze'&&!built){if(D.fcd>0||D.msState!==2)return false;D.fcd=FUZE_CD;launchFx(D.seat,o&&toPt(o.at))}
@@ -471,7 +475,7 @@ function spawn(R,type,from,o){
   else if(type==='gemi'&&o&&Array.isArray(o.start)&&toPt(o.start))pts=shipPath(toPt(o.start),clamp(num(o.via)|0,0,3),R.seat,false);
   else if(type==='denizalti'||type==='gemi')pts=seaPath(from,R.seat);
   else if(type==='ucak')pts=RWY[from]?[RWY[from].a,RWY[from].b]:[a,b];
-  else if(U.yol==='kara')pts=detour(via&&via.length?[a,...via,b]:(landRoute(from,R.seat,id)||[a,b]),P[from]?P[from].towers:[]);
+  else if(U.yol==='kara')pts=landSafe(detour(via&&via.length?[a,...via,b]:(landRoute(from,R.seat,id)||[a,b]),P[from]?P[from].towers:[]));
   else if(type==='atli')pts=via&&via.length?roundPath([a,...via,b],12):riderPath(from,R.seat,id);
   else if(type==='balon'&&via&&via.length)pts=roundPath([a,via[0],b],40);
   else pts=[a,b];
@@ -564,7 +568,7 @@ function applyCmd(D,ids,pts,by,rally,lock,lockAt){
       u.done=true;const o={start:[Math.round(u.x),Math.round(u.z)],via:[[R.x,R.z]],hp:Math.round(u.hp),cmd:1,keep:u.id,rally:1};
       if(local(P[by]))spawn(P[by],u.type,by,o);else say('send',{to:by,from:by,type:u.type,o});continue}
     const e=pts&&pts[pts.length-1];let S=lockAt!=null&&P[lockAt]&&P[lockAt].on&&!P[lockAt].dead?lockAt:e?seatAt(e.x,e.z):D.seat;const T=P[S];
-    if(!T||!T.on||T.dead||(S!==by&&allied(S,by)))S=D.seat;
+    if(!T||!T.on||T.dead||(S!==by&&allied(S,by))||(!local(T)&&T.gone))S=D.seat;
     if(u.type==='ucak'){           // bombers fly the drawn line and drop their load over the base they cross
       if(!pts)continue;
       if(u.ph==='park'){if(S===by||S===D.seat&&allied(S,by)){if(by===ME.seat)tip(TL('Uçağın yolunu düşman üssünün üstünden geçecek şekilde çiz','Draw the bomber\'s line across an enemy base'));continue}
@@ -575,6 +579,10 @@ function applyCmd(D,ids,pts,by,rally,lock,lockAt){
     u.done=true;const o={start:[Math.round(u.x),Math.round(u.z)],via:pts.map(p=>[Math.round(p.x),Math.round(p.z)]),hp:Math.round(u.hp),cmd:1,keep:u.id,lock,march:lock==null?1:0};
     if(local(P[S]))spawn(P[S],u.type,by,o);else say('send',{to:S,from:by,type:u.type,o})}
 }
+// balloons drift apart a little every moment, softly, instead of being shoved in jumps (which made them swap places)
+function balloonSep(D,dt){const B=[];for(const u of D.units)if(u.type==='balon'&&u.fall==null&&!u.done)B.push(u);if(B.length<2)return;const f=Math.min(1,dt*3);
+  for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||.01;if(d>=7.5)continue;const k=(7.5-d)/d*.25*f;
+    a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;a.lx=clamp(a.lx-dx*k,-5,5);a.lz=clamp(a.lz-dz*k,-5,5);b.lx=clamp(b.lx+dx*k,-5,5);b.lz=clamp(b.lz+dz*k,-5,5)}}
 // warships and submarines never sit inside one another
 function navalSep(D,dt){
   const all=[];for(const E of P){if(!E.on)continue;for(const o of E.units)if(naval(o.type)&&o.fall==null&&!o.done&&o.dove==null)all.push(o);if(!local(E))for(const o of E.remote.values())if(naval(o.type)&&!(o.fl&2))all.push({x:o.tx,z:o.tz,type:o.type,moving:!(o.fl&4)})}
@@ -640,7 +648,7 @@ function checkEnd(){
   if(ended||ME.dead)return;
   if(P.every(p=>!p.on||p.dead||allied(p.seat,ME.seat)))finish(TL('ZAFER','VICTORY'),P.some(p=>p.on&&!p.dead&&p!==ME)?TL('İttifakınız ayakta kaldı.','Your alliance stands.'):TL('Son ayakta kalan kule senin.','Yours is the last tower standing.'),false);
 }
-function finish(a,b,watch){ended=true;$('aeTitle').textContent=a;$('aeText').textContent=b;$('aeWatch').hidden=!watch;$('arenaEnd').hidden=false}
+function finish(a,b,watch){ended=true;dropMatch();$('aeTitle').textContent=a;$('aeText').textContent=b;$('aeWatch').hidden=!watch;$('arenaEnd').hidden=false}
 
 // ---------- sound ----------
 const floats=[],marks=[];
@@ -721,13 +729,14 @@ function hitWorld(x,z,r){
 function unitById(id){for(const D of P){if(!D.on)continue;if(local(D)){const u=D.units.find(o=>o.id===id);if(u)return u}else{const o=D.remote.get(id);if(o&&!(o.fl&2))return{remote:true,x:o.tx,z:o.tz,type:o.type,from:o.from,hp:1}}}return null}
 // where a soldier may set foot: foot soldiers keep to land and bridges, riders may swim a bridge's length out to sea
 const RIDE_SEA=26;
+const deepAt=(x,z)=>shoreOf(x,z)<-1.2&&!onDeckFixed(x,z)&&!bridges.some(b=>segD(x,z,b)<3.6);
 function canStand(u,x,z){const Y=UNITS[u.type].yol;if(u.type==='dalgic'||Y==='hava')return true;const s=shoreOf(x,z);if(u.type==='atli')return s>-RIDE_SEA;
   return s>.4||onDeckFixed(x,z)||bridges.some(b=>segD(x,z,b)<3)}
 // the tapped enemy is down: hold the ground where the fight ended
 // the target the player picked is gone: go straight on to the nearest enemy of the same kind close by
-function relock(u,D){const was=u.lockK;u.lockK=null;if(!was||u.type==='gemi')return false;let best=null,bd=48;     // a warship shells only what the player picked
-  for(const o of D.units){if(o.type==='isci'||o.type!==was&&!fighter(u.type)||o.hp<=0||o.done||o.ret||o.fall!=null||o.dove!=null||allied(o.from,u.from)||!canLock(u.type,o))continue;
-    if(fighter(u.type)&&naval(o.type)!==naval(was))continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(d<bd){bd=d;best=o}}
+function relock(u,D){const was=u.lockK;u.lockK=null;if(!was||u.type==='gemi')return false;let best=null,bd=u.type==='balon'?55:48;     // a warship shells only what the player picked
+  for(const o of D.units){if(o.type==='isci'||o.type!==was&&!fighter(u.type)&&u.type!=='balon'||o.hp<=0||o.done||o.ret||o.fall!=null||o.dove!=null||allied(o.from,u.from)||!canLock(u.type,o))continue;
+    if(fighter(u.type)&&naval(o.type)!==naval(was))continue;const d=Math.hypot(o.x-u.x,o.z-u.z)+(u.type==='balon'&&naval(o.type)!==naval(was)?20:0);if(d<bd){bd=d;best=o}}
   if(!best)return false;u.lock=best.id;u.lockK=best.type;u.hold=true;u.siege=false;u.ftgt=null;u.rp2=0;u.foe=null;u.stuck=0;return true}
 function standHere(u){u.path=polyPath([{x:u.x,z:u.z},{x:u.x+.01,z:u.z}]);u.s=0;u.end=0;u.off=false;u.reS=false;u.hold=true;u.siege=false;u.ftgt=null;u.rs=null}
 function scanFoes(D){
@@ -744,7 +753,6 @@ function scanFoes(D){
     let best=bump||(u.type==='isci'?6:u.from===D.seat?(u.rs!=null?28:22):7),f=null;for(const e of all){if(allied(e.from,u.from)||(e.nav&&u.type!=='dalgic')||(u.ign===e.id&&tnow<u.ignT))continue;const d=Math.hypot(e.x-u.x,e.z-u.z);if(d<best){best=d;f=e}}
     u.foe=f}
   // balloons drift apart from each other instead of stacking up in one spot
-  for(const a of D.units){if(a.type!=='balon'||a.fall!=null||a.done)continue;for(const b of D.units){if(b===a||b.type!=='balon'||b.fall!=null||b.done)continue;const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||.01;if(d<8.5){const k=(8.5-d)/d*.4;a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;a.lx-=dx*k;a.lz-=dz*k;b.lx+=dx*k;b.lz+=dz*k}}}
   const n=D.units.length;
   for(let i=0;i<n;i++){const a=D.units[i];if(!fighter(a.type)||a.ret)continue;const ra=a.type==='koc'?2.3:a.type==='atli'?2.2:.95;
     for(let j=i+1;j<n;j++){const b=D.units[j];if(!fighter(b.type)||b.ret)continue;const m=ra+(b.type==='koc'?2.3:b.type==='atli'?2.2:.95),dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||.01;
@@ -893,10 +901,18 @@ function simDefender(D,dt){
     if(u.from===D.seat&&u.s>=u.end&&!u.foe){if(u.goRally){u.goRally=false;toSlot(D,u)}else if(u.rs!=null&&u.hp<U.hp){u.hp=Math.min(U.hp,u.hp+U.hp*.035*dt);if(D===ME&&Math.random()<dt*.8)floats.push({x:u.x,z:u.z,t:.3,txt:'+',heal:1})}}
     const own=allied(u.from,D.seat),dh=Math.hypot(u.x-home.x,u.z-home.z),atBase=u.cmd?u.s>=u.end&&dh<62:dh<62||u.s>=u.end,step=U.sp*dt*(air?1:drag(u,dt));
     u.scan=(u.scan||0)-dt;
+    // a balloon waiting (on the muster field, or where it was sent) goes by itself for enemies that come under it
+    if(u.type==='balon'&&u.lock==null&&!u.tgt&&u.s>=u.end-.5&&(u.hold||own)&&!u.siege&&(u.hunt=(u.hunt||0)-dt)<=0){u.hunt=.6;let best=null,bd=own?34:26;
+      for(const o of D.units){if(o.done||o.hp<=0||o.fall!=null||o.ret||o.type==='isci'||o.dove!=null||allied(o.from,u.from)||!canLock('balon',o))continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(d<bd){bd=d;best=o}}
+      if(best){u.lock=best.id;u.lockK=best.type;u.hold=true;u.ftgt=null;u.off=false;u.dep=null}}
+    // a balloon sent at a man (or a ship): it floats over him and lets its bombs fall, seen falling, then goes on to the next enemy close by
     if(air&&u.lock!=null){const tr=unitById(u.lock);
-      if(!tr||tr.hp<=0||tr.done||tr.ret||tr.fall!=null||allied(tr.from,u.from)){u.lock=null;if(!relock(u,D))standHere(u)}
-      else{const d=Math.hypot(tr.x-u.x,tr.z-u.z);if(d>1.5){const k=Math.min(d,step);u.x+=(tr.x-u.x)/d*k;u.z+=(tr.z-u.z)/d*k;u.moving=true}else u.moving=false;u.atk=d<4;u.cdM=2;
-        if(d<4&&u.bomb<=0){u.bomb=2;if(!tr.remote){tr.hp-=BLD.balon*(naval(tr.type)?1.5:1);if(u.from===D.seat)tr.byHome=true;else tr.fk=true}boom(tr.x,naval(tr.type)?2:2.5,tr.z,3,'#ff9a30');explode(tr.x,tr.z,1.2);if(naval(tr.type))splash(tr.x,tr.z,2.6);fxAt(D,tr.x,tr.z,'bomba')}
+      if(!tr||tr.remote||tr.hp<=0||tr.done||tr.ret||tr.fall!=null||allied(tr.from,u.from)){u.lock=null;standHere(u);u.off=false;u.dep=null;relock(u,D)}
+      else{u.off=false;u.dep=null;const d=Math.hypot(tr.x-u.x,tr.z-u.z);if(d>1.5){const k=Math.min(d,step);u.x+=(tr.x-u.x)/d*k;u.z+=(tr.z-u.z)/d*k;u.moving=true}else u.moving=false;u.atk=false;u.cdM=2;
+        if(d<5&&u.bomb<=0){u.bomb=2;const tt=tr,nv=naval(tr.type),bx=tr.x+(Math.random()-.5)*1.2,bz=tr.z+(Math.random()-.5)*1.2,from=u.from,home0=u.from===D.seat;
+          balloonBomb(D,u,bx,bz,nv?.6:Math.max(heightAt(bx,bz),0),(X,Z)=>{if(nv)splash(X,Z,2.6);const R2=3.2;let hit=false;
+            for(const o of D.units){if(o.done||o.hp<=0||o.fall!=null||allied(o.from,from)||flies(UNITS[o.type])||o.type==='denizalti')continue;const e=Math.hypot(o.x-X,o.z-Z);if(e<R2||o===tt&&e<5){o.hp-=BLD.balon*(naval(o.type)?1.5:1)*(o===tt?1:.6);if(home0)o.byHome=true;else o.fk=true;hit=true}}
+            if(!hit&&tt&&!tt.done&&Math.hypot(tt.x-X,tt.z-Z)<5){tt.hp-=BLD.balon;if(home0)tt.byHome=true;else tt.fk=true}})}
         continue}}
     if(u.foe&&u.foe.ref&&(u.foe.ref.hp<=0||u.foe.ref.done||u.foe.ref.ret)){const L=u.lock!=null;u.foe=null;u.lock=null;if(L&&!relock(u,D))standHere(u)}
     if(u.foe){
@@ -946,6 +962,11 @@ function simDefender(D,dt){
         for(const o of D.units){if(o===u||o.done||o.ret||o.from!==u.from||flies(UNITS[o.type])||naval(o.type))continue;const dx=o.x-u.x,dz=o.z-u.z;if(Math.abs(dx)>7||Math.abs(dz)>7)continue;
           const ahead=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx),ob=o.type==='koc'?3.1:o.type==='atli'?2:1.1;if(ahead>0&&ahead<big+ob&&side<(u.type==='koc'||o.type==='koc'?2.6:1.2)&&(o.s>=o.end||o.atk||!o.moving||o.type==='koc'&&u.type!=='koc'||ahead<(big+ob)*.7)){st=Math.min(st,Math.max(0,ahead-(big+ob)*.85)*.5);}}}
       if(u.qP>0)u.qP-=dt;else if(st<step*.3){if((u.qT=(u.qT||0)+dt)>4){u.qT=0;u.qP=2.5}}else u.qT=0;     // never wait forever: after a while, squeeze past
+      // nobody on foot walks out over open water: if the way ahead has no bridge any more, find another way by land or stop at the bank
+      if(U.yol==='kara'&&!air&&(u.wq=(u.wq||0)-dt)<=0){u.wq=.4;let wet=null;for(const a of[2,4.5,7]){const q=pointOn(u.path,Math.min(u.end,u.s+a));if(deepAt(q.x,q.z)){wet=q;break}}
+        if(wet&&!deepAt(u.x,u.z)){const e=pointOn(u.path,u.end),n=nav({x:u.x,z:u.z},e);let okN=!!n;if(n)for(let i=1;i<n.length&&okN;i++){const a=n[i-1],b=n[i],k=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/2);for(let j=0;j<=k;j++){if(deepAt(lerp(a.x,b.x,j/k),lerp(a.z,b.z,j/k))){okN=false;break}}}
+          if(okN){const back=u.path.len-u.end;u.path=polyPath(n);u.s=0;u.end=Math.max(0,u.path.len-Math.min(back,2));u.off=false;u.reS=false}
+          else{standHere(u);if(D===ME||u.from===ME.seat){if(now()-(lockTipT||0)>5000){lockTipT=now();tip(TL('Köprü yok: askerler kıyıda bekliyor','No bridge: the troops wait at the shore'))}}continue}}}
       u.s=Math.min(u.end,u.s+st);const p=pointOn(u.path,u.s),q=pointOn(u.path,u.s+1.2),l=Math.hypot(q.x-p.x,q.z-p.z)||1;
       const lm=u.type==='koc'?.5:u.type==='balon'?5:2.2;u.lx=clamp(u.lx+u.vx*dt,-lm,lm);u.lz=clamp(u.lz+u.vz*dt,-lm,lm);
       const c=air||u.type==='koc'?0:u.lane;let nx=p.x+(q.z-p.z)/l*c+u.lx,nz=p.z-(q.x-p.x)/l*c+u.lz;
@@ -964,7 +985,7 @@ function simDefender(D,dt){
     u.moving=!u.atk&&!(u.s>=u.end&&!u.tgt&&!u.off);
     if(!air&&!u.road&&(u.vx||u.vz)){const nx=u.x+u.vx*dt,nz=u.z+u.vz*dt;if(canStand(u,nx,nz)){u.x=nx;u.z=nz}}u.road=false;   // jostling never shoves anyone off a bridge
   }
-  navalSep(D,dt);bigSep(D);
+  navalSep(D,dt);bigSep(D);balloonSep(D,dt);
   if(!DEAD)for(const t of D.towers){
     const T=TOWERS[t.type];if(T.duvar||(t.bt>0&&!t.up))continue;t.cd-=dt;const HD=HEAD[t.type];
     // the head keeps tracking its target between shots, and only fires once it is pointing at it
@@ -1022,7 +1043,7 @@ function planeTick(D,u,dt,home){
   const U=UNITS.ucak,rw=RWY[u.from];u.t2=(u.t2||0)+dt;
   const steer=(tx,tz,rate)=>{let d=Math.atan2(tx-u.x,tz-u.z)-u.hd;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;u.hd+=clamp(d,-1,1)*rate*dt},fwd=sp=>{u.x+=Math.sin(u.hd)*sp*dt;u.z+=Math.cos(u.hd)*sp*dt};
   if(u.ph==='park'){u.alt=heightAt(u.x,u.z)+1.3;u.moving=false;return}
-  const from=u.from,bomb=(x,z)=>{const d0=Math.hypot(x-u.x,z-u.z);shell(D,u.x,u.alt-1.2,u.z,x,z,1.1+d0*.01,0,'bomb',(x,z)=>{explode(x,z,2.4);crater(x,z,3.4);fxAt(D,x,z,'bomba');blast(D,x,z,8,175,55,from,85);if(D.seat!==from)for(const t of D.towers.slice())if(t.type==='duvar'&&Math.hypot(t.x-x,t.z-z)<7){explode(t.x,t.z,1.6);removeTower(D,t)}})};     // heavy bombs: walls under them go down outright
+  const from=u.from,bomb=(x,z)=>{u.bT=now();const d0=Math.hypot(x-u.x,z-u.z);shell(D,u.x,u.alt-1.2,u.z,x,z,1.1+d0*.01,0,'bomb',(x,z)=>{explode(x,z,2.4);crater(x,z,3.4);fxAt(D,x,z,'bomba');blast(D,x,z,8,175,55,from,85);if(D.seat!==from)for(const t of D.towers.slice())if(t.type==='duvar'&&Math.hypot(t.x-x,t.z-z)<7){explode(t.x,t.z,1.6);removeTower(D,t)}})};     // heavy bombs: walls under them go down outright
   const drop=()=>{u.dropT-=dt;if(u.dropT>0||u.nb>=12)return;u.dropT=.3;u.nb++;bomb(u.x+Math.sin(u.hd)*12,u.z+Math.cos(u.hd)*12)};
   const over=()=>seatAt(u.x,u.z)===D.seat&&(Math.hypot(u.x-home.x,u.z-home.z)<46||D.towers.some(t=>t.type!=='duvar'&&Math.hypot(t.x-u.x,t.z-u.z)<9));
   if(u.ph==='roll'){const dx=rw.b.x-rw.a.x,dz=rw.b.z-rw.a.z,l=Math.hypot(dx,dz);u.spd=Math.min(U.sp,u.spd+dt*8);u.x+=dx/l*u.spd*dt;u.z+=dz/l*u.spd*dt;
@@ -1049,7 +1070,12 @@ const SHELLS=[];
 const turOk=(u,k)=>{const hd=u.dir;if(hd==null||u.face==null)return true;let r=u.face-hd;while(r>Math.PI)r-=2*Math.PI;while(r<-Math.PI)r+=2*Math.PI;return k?Math.abs(r)>.7:Math.abs(r)<2.45};
 function shipMuzzle(u,k){let hd=u.dir;if(hd==null){const q=pointOn(u.path,Math.min(u.path.len,u.s+1)),p=pointOn(u.path,Math.max(0,u.s-1));hd=Math.atan2(q.x-p.x,q.z-p.z)}
   const tz=k?-6.6:4.6,bx2=u.x+Math.sin(hd)*tz,bz=u.z+Math.cos(hd)*tz,f=u.face??hd;return{x:bx2+Math.sin(f)*4.1,z:bz+Math.cos(f)*4.1}}
-function shell(D,x0,y0,z0,x1,z1,dur,arc,kind,onHit,y1){SHELLS.push({D,x0,y0,z0,x1,z1,y1,t:0,dur,arc,kind,onHit})}
+// a shell with a bad number in it would never land and, piling up over a long match, crowd every new bomb out of the picture: such a shell is dropped, and the list never grows past a few hundred
+function shell(D,x0,y0,z0,x1,z1,dur,arc,kind,onHit,y1){if(![x0,y0,z0,x1,z1].every(Number.isFinite))return;if(!Number.isFinite(dur)||dur<=0)dur=1;if(!Number.isFinite(arc))arc=0;if(y1!=null&&!Number.isFinite(y1))y1=undefined;
+  if(SHELLS.length>360){const i=SHELLS.findIndex(s=>s.kind!=='roket');if(i>=0){const o=SHELLS.splice(i,1)[0];try{if(o.onHit)o.onHit(o.x1,o.z1)}catch(e){}}}
+  SHELLS.push({D,x0,y0,z0,x1,z1,y1,t:0,dur:Math.min(dur,12),arc,kind,onHit})}
+// a bomb seen on another screen: the same fall and burst, with no damage (the screen that runs the fight deals that)
+function ghostBomb(x0,y0,z0,x1,z1){const gy=surfaceY(x1,z1);shell(null,x0,y0,z0,x1,z1,Math.sqrt(Math.max(1,y0-gy)/9.8*2)*.9,0,'bomb',(X,Z)=>{boom(X,gy+1.2,Z,3.4,'#ff8a30');boom(X,gy+2.2,Z,2,'#ffd27a');explode(X,Z,1.4);fxAt(ME,X,Z,'bomba')},gy)}
 // the top of whatever is at a spot: a castle's keep roof or wall walk, or the ground
 function surfaceY(x,z){
   for(let s=0;s<4;s++){const D=P[s];if(!D||!D.on||!SEGC[s])continue;const c=castlePos(s),dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz>(CH+2)*(CH+2)*2)continue;
@@ -1059,7 +1085,7 @@ function surfaceY(x,z){
     if(m<CH)return h0+.3}
   return Math.max(heightAt(x,z),0)}
 // a balloon's bomber lets a bomb go: you see it fall, and it bursts on whatever it hits, roof or ground
-function balloonBomb(D,u,x,z,y1,hit){BTHROW.set(u.id,now());const y0=20-4.2;shell(D,u.x,y0,u.z,x,z,Math.sqrt(Math.max(1,y0-y1)/9.8*2)*.9,0,'bomb',(X,Z)=>{const roof=y1>Math.max(heightAt(X,Z),0)+1.2;boom(X,y1+1.2,Z,3.4,'#ff8a30');boom(X,y1+2.2,Z,2,'#ffd27a');burst(X,y1+.6,Z,8,['#8f8a7c','#6e6a60','#3b2d24'],7,1,.3);if(!roof){explode(X,Z,1.4);crater(X,Z,3.4)}else puff(X,y1+1,Z,2.2,2.6,.6,.8,1);fxAt(D,X,Z,'bomba');hit(X,Z)},y1);u.drop=.5}
+function balloonBomb(D,u,x,z,y1,hit){BTHROW.set(u.id,now());const y0=20-4.2;shell(D,u.x,y0,u.z,x,z,Math.sqrt(Math.max(1,y0-y1)/9.8*2)*.9,0,'bomb',(X,Z)=>{const roof=y1>Math.max(heightAt(X,Z),0)+1.2;boom(X,y1+1.2,Z,3.4,'#ff8a30');boom(X,y1+2.2,Z,2,'#ffd27a');burst(X,y1+.6,Z,8,['#8f8a7c','#6e6a60','#3b2d24'],7,1,.3);if(!roof){explode(X,Z,1.4);crater(X,Z,3.4)}else puff(X,y1+1,Z,2.2,2.6,.6,.8,1);fxAt(D,X,Z,'bomba');hit(X,Z)},y1);u.drop=.5;u.bT=now()}
 function homing(D,x,y,z,tgt,dmg){SHELLS.push({D,kind:'roket',x,y,z,tgt,dmg,vx:0,vy:26,vz:0,t:0})}
 // a missile's arc: lower on short hops, so it never shoots up past a close-in camera
 const fuzeH=u=>Math.min(62,12+u.path.len*.22),fuzeY=u=>{const y0=u.y0||6,t=u.t||0;return y0+((u.ey||6)-y0)*t+Math.sin(t*Math.PI)*fuzeH(u)};
@@ -1071,7 +1097,7 @@ function simShells(dt){
       if(alive){const lead=u.type==='fuze'?.25:0,ux=u.x+(u.path&&u.type==='fuze'?(pointOn(u.path,Math.min(u.path.len,u.s+UNITS.fuze.sp*lead)).x-u.x):0),uz=u.z+(u.path&&u.type==='fuze'?(pointOn(u.path,Math.min(u.path.len,u.s+UNITS.fuze.sp*lead)).z-u.z):0),dx=ux-s.x,dy=altOf(u)-s.y,dz=uz-s.z,d=Math.hypot(dx,dy,dz)||1,k=Math.min(1,dt*5);s.vx=lerp(s.vx,dx/d*75,k);s.vy=lerp(s.vy,dy/d*75,k);s.vz=lerp(s.vz,dz/d*75,k);
         if(d<(u.type==='fuze'?6:3.2)){u.hp-=s.dmg;if(u.type==='fuze')u.fk=u.fk;boom(s.x,s.y,s.z,u.type==='fuze'?6:4,'#ff7a2a');flame(s.x,s.y,s.z,6,.35);burst(s.x,s.y,s.z,18,['#ffb347','#ff7a2a','#3a3a3a','#ffe08a'],14,1.3,.3,22);for(let j=0;j<3;j++)puff(s.x,s.y,s.z,2,2.4,.3,.5,.8);fxAt(s.D,s.x,s.z,'roketVur');SHELLS.splice(i,1);continue}}
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;if(s.t>4||(!alive&&s.t>1.5)){flame(s.x,s.y,s.z,4,.3);SHELLS.splice(i,1)}continue}
-    if(s.t>=s.dur){SHELLS.splice(i,1);s.onHit(s.x1,s.z1)}}
+    if(s.t>=s.dur||!(s.t<14)){SHELLS.splice(i,1);try{if(s.onHit)s.onHit(s.x1,s.z1)}catch(e){oops(e)}}}
 }
 function botThink(D){
   if(D.dead||TUT)return;
@@ -1159,20 +1185,52 @@ function sim(dt){
 }
 
 // ---------- network ----------
-let net=null,lastBuilt='';
+let net=null,lastBuilt='';const KRQ=[],GRACE=120000;
+// someone dropped out: a strip at the top counts down the two minutes they have to come back
+function lostBanner(t){let el=$('lostB');const g=P.filter(D=>D.on&&D!==ME&&!D.bot&&!D.dead&&D.gone);if(!g.length){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='lostB';el.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 54px);left:50%;transform:translateX(-50%);z-index:30;background:rgba(40,20,10,.86);color:#ffe3a8;font:600 14px system-ui,sans-serif;padding:7px 14px;border-radius:10px;pointer-events:none;text-align:center;max-width:92vw';document.body.append(el)}
+  el.hidden=false;el.textContent=g.map(D=>{const left=Math.max(0,Math.ceil((GRACE-(t-D.seen))/1000)),mm=Math.floor(left/60),ss=String(left%60).padStart(2,'0');return EN?`⏳ ${D.name} disconnected · ${mm}:${ss} to come back`:`⏳ ${D.name} düştü · dönmesi için ${mm}:${ss}`}).join('   ')}
+// every two seconds this screen keeps its own side of the match on the device: after a crash or a refresh the player comes back to it as it was
+function saveMatch(){if(TUT||ended||ME.dead||P.every(p=>!p.on||p===ME||p.bot))return;try{
+  const st={money:Math.round(ME.money),hp:Math.round(ME.hp),t:Math.round(ME.t),uid,ach:achOf(ME).slice(),cs:csOf(ME).slice(),rw:ME.rwState||0,rh:rwHpOf(ME),ms:ME.msState||0,ys:ME.ysState||0,tq:TQ.slice(),
+    ry:RALLY[ME.seat]?[RALLY[ME.seat].x,RALLY[ME.seat].z]:null,
+    tw:ME.towers.filter(t=>!t.del).map(t=>[t.type,+t.x.toFixed(1),+t.z.toFixed(1),t.lvl,Math.round(t.hp),t.paid||0]),
+    un:ME.units.filter(u=>!u.done&&!u.ret&&u.hp>0&&u.fall==null&&CMDABLE.has(u.type)&&u.dove==null).slice(0,140).map(u=>[u.type,u.from,Math.round(u.x),Math.round(u.z),Math.round(u.hp),u.rs!=null?1:0])};
+  localStorage.setItem('cephe_mac',JSON.stringify({at:Date.now(),id:A.id,m:{room:A.room,players:A.players,duel:!!A.duel,seed:A.seed,t0:A.t0},st}))}catch(e){}}
+function dropMatch(){try{localStorage.removeItem('cephe_mac')}catch(e){}}
+// back after a drop-out: the towers, gold, castle and army as they were saved, and the attackers that were on the way in
+function restoreMatch(st){if(!st)return;try{
+  if(st.uid>uid)uid=st.uid+50000;ME.money=num(st.money,ME.money);ME.hp=clamp(num(st.hp,CASTLE_HP),1,CASTLE_HP);ME.t=num(st.t);
+  if(Array.isArray(st.ach))ME.ach=st.ach.map(v=>num(v));if(Array.isArray(st.cs))ME.cs=st.cs.map(v=>num(v));ME.csd=true;ARCHD=true;
+  ME.rwState=st.rw|0;ME.rwHp=num(st.rh,RW_HP);ME.msState=st.ms|0;ME.ysState=st.ys|0;
+  if(Array.isArray(st.ry)&&RALLY[ME.seat])moveRally(ME.seat,num(st.ry[0]),num(st.ry[1]),true);
+  for(const a of st.tw||[]){if(!TOWERS[a[0]])continue;const t={id:tid++,type:a[0],x:num(a[1]),z:num(a[2]),lvl:clamp(a[3]|0,1,3),hp:num(a[4],100),cd:0,paid:num(a[5]),owner:ME.seat,bt:0,BT:1};clearProps(t.x,t.z,3);ME.towers.push(t);makeTowerModel(t)}
+  for(const k of st.tq||[])if(UNITS[k]&&TQ.length<10)TQ.push(k);if(TQ.length)tqT=TRAIN[TQ[0]]||2;
+  for(const a of st.un||[]){const type=a[0],from=a[1]|0,x=num(a[2]),z=num(a[3]),hp=num(a[4],1);if(!UNITS[type]||!P[from])continue;
+    if(from===ME.seat){const u={id:uid++,type,from,path:polyPath([{x,z},{x:x+.01,z}]),s:0,hp:clamp(hp,1,UNITS[type].hp),x,z,bomb:0,cd:0,end:0,lane:0,lx:0,lz:0,vx:0,vz:0,hold:true,cmd:true};ME.units.push(u);if(a[5]&&POP[type])toSlot(ME,u)}
+    else if(!P[from].dead&&type!=='gemi'&&type!=='denizalti'){const c=castlePos(ME.seat);spawn(ME,type,from,{cmd:1,start:[x,z],via:[[Math.round(c.x),Math.round(c.z)]],hp})}}
+  markBuilt(ME);tip(TL('Maça geri döndün! Her şey kaldığı gibi.','You are back in the match, everything as you left it.'))}catch(e){oops(e)}}
 const say=(event,payload)=>{if(net&&!P.every(p=>!p.on||p===ME||p.bot))net.send({type:'broadcast',event,payload})};
 function markBuilt(D){D.dirty=true}
 function snapshot(){
   if(ME.dead)return;
-  const s={s:A.seat,h:Math.round(ME.hp),rw:ME.rwState||0,ms:ME.msState||0,ca:achOf(ME).map(h=>Math.round(h)),cs:csOf(ME).map(v=>Math.round(v*100)),rh:Math.round(rwHpOf(ME)),ys:ME.ysState||0,yd:ME.yard?[UKEYS.indexOf(ME.yard.type),Math.round((1-ME.yard.t/ME.yard.T)*100)]:0,u:ME.units.filter(u=>u.type!=='isci'||u.hp>0).slice(0,90).map(u=>[u.id,UKEYS.indexOf(u.type),u.x|0,u.z|0,Math.ceil(u.hp/UNITS[u.type].hp*10),u.from,(u.atk?1:0)|(u.fall!=null?2:0)|(u.moving===false?4:0)])};
+  const s={s:A.seat,h:Math.round(ME.hp),rw:ME.rwState||0,ms:ME.msState||0,ca:achOf(ME).map(h=>Math.round(h)),cs:csOf(ME).map(v=>Math.round(v*100)),rh:Math.round(rwHpOf(ME)),ys:ME.ysState||0,yd:ME.yard?[UKEYS.indexOf(ME.yard.type),Math.round((1-ME.yard.t/ME.yard.T)*100)]:0,u:ME.units.filter(u=>u.type!=='isci'||u.hp>0).slice(0,90).map(u=>[u.id,UKEYS.indexOf(u.type),u.x|0,u.z|0,Math.ceil(u.hp/UNITS[u.type].hp*10),u.from,(u.atk?1:0)|(u.fall!=null?2:0)|(u.moving===false?4:0)|(u.bT&&now()-u.bT<900?8:0),u.type==='fuze'?Math.round(fuzeY(u)):u.type==='ucak'?Math.round(u.alt||28):0])};
+  if(KRQ.length)s.kr=KRQ.splice(0,30);
+  if(DUEL)s.br=DBR.map(b=>b.down?(b.lowering?2:1):0);else{s.sp=spanDown.map(v=>v?1:0);s.fd=fountainDown?1:0}
+  s.m=Math.round(ME.money);s.tt=Math.round(ME.t);if(RALLY[ME.seat])s.ry=[RALLY[ME.seat].x,RALLY[ME.seat].z];
   if(ME.dirty||Date.now()%5000<500){ME.dirty=false;s.t=ME.towers.map(t=>[t.id,TKEYS.indexOf(t.type),t.x,t.z,t.lvl,t.bt>0&&!t.up?Math.round((1-t.bt/t.BT)*100):100])}
   say('snap',s);
 }
 function onSnap(m){
   if(!m)return;const R=P[num(m.s,-1)];if(!R||R===ME||R.bot||!R.on)return;
-  R.seen=performance.now();R.hp=clamp(num(m.h,R.hp),0,CASTLE_HP);R.rwState=clamp(num(m.rw),0,2);R.msState=clamp(num(m.ms),0,2);if(Array.isArray(m.ca)){const a=achOf(R);for(let k=0;k<4;k++){const v=clamp(num(m.ca[k]),0,ARCH_HP);if((v>0)!==(a[k]>0))ARCHD=true;a[k]=v}}if(Array.isArray(m.cs)){const c=csOf(R);for(let k=0;k<9;k++){const v=clamp(num(m.cs[k])/100,0,1);if(v>c[k]+.005)R.csT=now();c[k]=v}}R.rwHp=clamp(num(m.rh,RW_HP),0,RW_HP);{const was=R.ysState;R.ysState=clamp(num(m.ys),0,2);if(was===2&&R.ysState===0){R.ysWreck=now();const L0=DOCK[R.seat].land;explode(L0.x,L0.z,3);burst(L0.x,2,L0.z,18,['#6b4a2a','#3b2d24','#8f8a7c','#ff9a30'],12,1.4,.32)}if(R.ysState)R.ysWreck=0}
+  if(R.gone){R.gone=false;tip(EN?`${R.name} is back in the match`:`${R.name} maça geri döndü`)}R.seen=performance.now();R.hp=clamp(num(m.h,R.hp),0,CASTLE_HP);if(m.m!=null)R.moneyV=num(m.m);if(m.tt!=null)R.tV=num(m.tt);
+  if(Array.isArray(m.kr))for(const k of m.kr.slice(0,30)){if(!Array.isArray(k))continue;const x=clamp(num(k[0]),-L,L),z=clamp(num(k[1]),-L,L),r=clamp(num(k[2],3),1,8);crater(x,z,r,true);fxAt(ME,x,z,r>=6?'fuze':r>=3.3?'bomba':'gulle')}
+  if(DUEL&&Array.isArray(m.br))m.br.slice(0,4).forEach((v,i)=>{const b=DBR[i];if(!b)return;if(v===1&&!b.down&&now()-(b.upAt||-1e9)>8000)breakDuelBridge(i,true);else if(v===2&&b.down&&!b.lowering)fixDuelBridge(i,true,R.seat);else if(v===0&&b.down&&!b.lowering&&now()-(b.downAt||0)>15000)fixDuelBridge(i,true,R.seat)});     // a lost message never leaves a bridge standing on one screen and down on the other
+  if(!DUEL&&Array.isArray(m.sp))m.sp.slice(0,4).forEach((v,i)=>{if(v&&!spanDown[i])try{breakSpan(i,true)}catch(e){}});if(!DUEL&&m.fd&&!fountainDown)try{breakFountain(true)}catch(e){}
+  if(Array.isArray(m.ry)&&RALLY[R.seat]&&(RALLY[R.seat].x!==num(m.ry[0])||RALLY[R.seat].z!==num(m.ry[1])))moveRally(R.seat,clamp(num(m.ry[0]),-L,L),clamp(num(m.ry[1]),-L,L),true);
+  R.rwState=clamp(num(m.rw),0,2);R.msState=clamp(num(m.ms),0,2);if(Array.isArray(m.ca)){const a=achOf(R);for(let k=0;k<4;k++){const v=clamp(num(m.ca[k]),0,ARCH_HP);if((v>0)!==(a[k]>0))ARCHD=true;a[k]=v}}if(Array.isArray(m.cs)){const c=csOf(R);for(let k=0;k<9;k++){const v=clamp(num(m.cs[k])/100,0,1);if(v>c[k]+.005)R.csT=now();c[k]=v}}R.rwHp=clamp(num(m.rh,RW_HP),0,RW_HP);{const was=R.ysState;R.ysState=clamp(num(m.ys),0,2);if(was===2&&R.ysState===0){R.ysWreck=now();const L0=DOCK[R.seat].land;explode(L0.x,L0.z,3);burst(L0.x,2,L0.z,18,['#6b4a2a','#3b2d24','#8f8a7c','#ff9a30'],12,1.4,.32)}if(R.ysState)R.ysWreck=0}
   {const y=Array.isArray(m.yd)&&UKEYS[m.yd[0]]?{type:UKEYS[m.yd[0]],f:clamp(num(m.yd[1])/100,0,1)}:null;R.yardV=y}
-  if(Array.isArray(m.u)){const seen=new Set();for(const a of m.u.slice(0,90)){if(!Array.isArray(a)||!UKEYS[a[1]])continue;seen.add(a[0]);const o=R.remote.get(a[0]),fl=num(a[6]);if(o){o.tx=num(a[2]);o.tz=num(a[3]);o.pct=num(a[4],10)/10;o.fl=fl}else R.remote.set(a[0],{type:UKEYS[a[1]],x:num(a[2]),z:num(a[3]),tx:num(a[2]),tz:num(a[3]),pct:num(a[4],10)/10,from:clamp(num(a[5],R.seat),0,3),fl,sd:Math.random(),ft:0})}
+  if(Array.isArray(m.u)){const seen=new Set();for(const a of m.u.slice(0,90)){if(!Array.isArray(a)||!UKEYS[a[1]])continue;seen.add(a[0]);const o=R.remote.get(a[0]),fl=num(a[6]),ty=num(a[7]),tn=now();if(o){const sdt=(tn-(o.st||tn))/1000;if(sdt>.15&&sdt<2){o.vx=(num(a[2])-o.tx)/sdt;o.vz=(num(a[3])-o.tz)/sdt}o.st=tn;o.tx=num(a[2]);o.tz=num(a[3]);o.pct=num(a[4],10)/10;if((fl&8)&&(!(o.fl&8)||o.type==='ucak'))o.bomb=1;o.fl=fl;if(ty)o.ty=ty}else R.remote.set(a[0],{id:a[0],type:UKEYS[a[1]],x:num(a[2]),z:num(a[3]),tx:num(a[2]),tz:num(a[3]),vx:0,vz:0,st:tn,ty:ty||null,y:ty||null,pct:num(a[4],10)/10,from:clamp(num(a[5],R.seat),0,3),fl,bomb:fl&8?1:0,sd:Math.random(),ft:0})}
     for(const k of R.remote.keys())if(!seen.has(k))R.remote.delete(k)}
   if(Array.isArray(m.t)){
     const keep=new Set();
@@ -1609,11 +1667,13 @@ function rallyField(s){const S=SITES[s],old=S?S.rallyG:RALLYG&&RALLYG[s];if(old)
   scene.add(G);if(S)S.rallyG=G;else(RALLYG||(RALLYG=[]))[s]=G}
 let RALLYG=null;
 // the player may move the muster field anywhere on their own land, a fair way from the castle and clear of every building
-function rallyOk(s,x,z){const c=castlePos(s),d=Math.hypot(x-c.x,z-c.z);if(d<CH+15||d>110)return false;
-  for(let a=0;a<6.28;a+=.52)for(const rr of[0,6,11]){const X=x+Math.cos(a)*rr,Z=z+Math.sin(a)*rr;if(seatAt(X,Z)!==s||shoreOf(X,Z)<WL+3||Math.max(Math.abs(X),Math.abs(Z))>L-3||roadDist(X,Z)<4.5)return false}
-  const D=P[s];if(D&&D.towers.some(t=>Math.hypot(t.x-x,t.z-z)<14))return false;
-  const rw=RWY[s];if(rw){const dx=x-rw.c.x,dz=z-rw.c.z;if(Math.abs(dx*rw.ux+dz*rw.uz)<42&&Math.abs(-dx*rw.uz+dz*rw.ux)<20)return false}
-  const dk=DOCK[s];return Math.hypot(x-dk.land.x,z-dk.land.z)>24}
+function rallyOk(s,x,z){const c=castlePos(s),d=Math.hypot(x-c.x,z-c.z);if(d<CH+9||d>150)return false;
+  for(let a=0;a<6.28;a+=.79)for(const rr of[0,4.5,8]){const X=x+Math.cos(a)*rr,Z=z+Math.sin(a)*rr;if(seatAt(X,Z)!==s||shoreOf(X,Z)<WL+1.5||Math.max(Math.abs(X),Math.abs(Z))>L-3||(rr<5&&roadDist(X,Z)<2.5))return false}
+  const D=P[s];if(D&&D.towers.some(t=>Math.hypot(t.x-x,t.z-z)<(t.type==='duvar'?6:10)))return false;
+  const rw=RWY[s];if(rw){const dx=x-rw.c.x,dz=z-rw.c.z;if(Math.abs(dx*rw.ux+dz*rw.uz)<rw.len/2+6&&Math.abs(-dx*rw.uz+dz*rw.ux)<12)return false}
+  const dk=DOCK[s];return Math.hypot(x-dk.land.x,z-dk.land.z)>16}
+// the nearest good spot to where the player tapped: the field goes there instead of a flat 'not here'
+function rallyNear(s,x,z){if(rallyOk(s,x,z))return{x,z};for(let r=3;r<=40;r+=3)for(let a=0;a<6.283;a+=Math.max(.2,2.4/r)){const X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(rallyOk(s,X,Z))return{x:X,z:Z}}return null}
 function moveRally(s,x,z,remote){const R=RALLY[s];if(!R)return;R.x=Math.round(x);R.z=Math.round(z);tuftsOff(R.x,R.z,13);
   rallyField(s);
   const D=P[s];if(D&&local(D))for(const u of D.units)if(u.from===s&&u.rs!=null&&!u.done&&u.hp>0&&u.fall==null){setRoute(u,D,[slotAt(s,u.rs)]);u.hold=true}
@@ -1743,7 +1803,7 @@ function breakDuelBridge(i,remote){
   for(const D of P)if(local(D))for(const u of D.units){
     if(!fighter(u.type)||u.ret||UNITS[u.type].yol!=='kara')continue;
     if(segD(u.x,u.z,b)<BRW+.6){u.sink=Math.random()*-.25;continue}     // they drop off the broken deck into the sea and go under
-    if(!u.path.pts.some((p,k)=>u.path.c[k]>u.s&&segD(p.x,p.z,b)<5))continue;
+    {let hit=false;for(let q=u.s;q<=u.path.len&&!hit;q+=2){const p=pointOn(u.path,q);if(segD(p.x,p.z,b)<BRW+1.5)hit=true}if(!hit)continue}
     const e=u.path.pts[u.path.pts.length-1],n=nav({x:u.x,z:u.z},e)||nav({x:u.x,z:u.z},castlePos(seatAt(u.x,u.z)));
     if(n){u.path=polyPath(n);u.s=0;u.end=u.path.len-(u.cmd?0:7+u.id%5);u.off=false;u.reS=false}else{u.path=polyPath([{x:u.x,z:u.z},{x:u.x+.01,z:u.z}]);u.s=0;u.end=0;u.cmd=true;u.hold=true}}
   if(!remote)say('dkopru',{i});
@@ -2328,10 +2388,10 @@ function drawUnits(rdt){
   const turn=(p,a)=>{mt.makeTranslation(p[0],p[1],p[2]);mr.makeRotationX(a);mb.makeTranslation(-p[0],-p[1],-p[2]);return mo.copy(mx).multiply(mt).multiply(mr).multiply(mb)};
   // atk: 0..1 through one blow. f: pulled back (-.5) to fully struck (1)
   // balloons are drawn apart from one another whatever the simulation says (local or a friend's over the net): each gets a smooth sideways offset out of any crowd
-  {const B=[];for(const D of P){for(const u of D.units)if(u.type==='balon'&&u.fall==null&&!u.done)B.push([u.id,u.x,u.z]);for(const o of D.remote.values())if(o.type==='balon'&&!(o.fl&2)){if(o.sd==null)o.sd=Math.random()*1e3;B.push([o.sd,o.x,o.z])}}
+  {const B=[];for(const D of P){for(const u of D.units)if(u.type==='balon'&&u.fall==null&&!u.done)B.push([u.id,u.x,u.z]);for(const o of D.remote.values())if(o.type==='balon'&&!(o.fl&2)){if(o.sd==null)o.sd=Math.random()*1e3;B.push([o.id!=null?o.id:o.sd,o.x,o.z])}}
     const seen=new Set();for(const[id,x,z]of B){let o=BOFF.get(id);if(!o){o={x:0,z:0};BOFF.set(id,o)}seen.add(id);let fx=0,fz=0;
-      for(const[id2,x2,z2]of B){if(id2===id)continue;const o2=BOFF.get(id2)||{x:0,z:0},dx=(x+o.x)-(x2+o2.x),dz=(z+o.z)-(z2+o2.z),d=Math.hypot(dx,dz);if(d<9){const e=d<.05?[Math.cos(id*2.4),Math.sin(id*2.4)]:[dx/d,dz/d];fx+=e[0]*(9-d);fz+=e[1]*(9-d)}}
-      const k=Math.min(1,rdt*2.5);o.x+=(fx*.6-o.x*.15)*k;o.z+=(fz*.6-o.z*.15)*k;const l=Math.hypot(o.x,o.z);if(l>9){o.x*=9/l;o.z*=9/l}}
+      for(const[id2,x2,z2]of B){if(id2===id)continue;const o2=BOFF.get(id2)||{x:0,z:0},dx=(x+o.x)-(x2+o2.x),dz=(z+o.z)-(z2+o2.z),d=Math.hypot(dx,dz);if(d<6){const e=d<.05?[Math.cos(id*2.4),Math.sin(id*2.4)]:[dx/d,dz/d];fx+=e[0]*(6-d);fz+=e[1]*(6-d)}}
+      const k=Math.min(1,rdt*1.2);o.x+=(fx*.35-o.x*.25)*k;o.z+=(fz*.35-o.z*.25)*k;const l=Math.hypot(o.x,o.z);if(l>4){o.x*=4/l;o.z*=4/l}}
     for(const id of BOFF.keys())if(!seen.has(id))BOFF.delete(id)}
   const put=(type,x,z,from,dir,moving=true,pitchY=null,pitch=0,atk=null)=>{
     if(type==='balon'){const o=BOFF.get(curId);if(o){x+=o.x;z+=o.z}}
@@ -2403,7 +2463,13 @@ function drawUnits(rdt){
       let gx=u.x,gz=u.z;if(!naval(u.type)&&u.type!=='balon'){if(u.gx==null||Math.hypot(u.x-u.gx,u.z-u.gz)>5){u.gx=u.x;u.gz=u.z}else{const k=Math.min(1,rdt*7);u.gx+=(u.x-u.gx)*k;u.gz+=(u.z-u.gz)*k}gx=u.gx;gz=u.gz}
       curId=u.id;put(u.type,gx,gz,u.from,u.dir||0,u.moving!==false,u.deckY!=null?u.deckY:u.sink!=null?1.1-Math.max(0,u.sink)**1.5*2.2:u.dove!=null?-.45-u.dove*1.5:u.type==='denizalti'&&u.dy<-.5?u.dy:u.emerge>0?unitY(UNITS[u.type],u.x,u.z)-u.emerge*1.3:u.type==='atli'||u.type==='piyade'||u.type==='koc'?hopY(u,gx,gz,rdt):null,0,u.atk?clamp(1-u.cd/(u.cdM||1.2),0,1):null);
       if((u.type==='atli'||u.type==='dalgic'||u.type==='denizalti'&&!hid)&&heightAt(u.x,u.z)<.2&&Math.random()<rdt*7){ripple(u.x,u.z,4.5);if(Math.random()<.5)boom(u.x,.3-heightAt(u.x,u.z),u.z,.45,'#eaf7ff')}}
-    for(const o of D.remote.values()){curTA=curTA2=0;if(o.sd==null)o.sd=Math.random()*1e3;curId=o.sd;const ox=o.x,oz=o.z;o.x=lerp(o.x,o.tx,Math.min(1,rdt*3));o.z=lerp(o.z,o.tz,Math.min(1,rdt*3));{const mv=Math.hypot(o.x-ox,o.z-oz);if(mv>(naval(o.type)?.03:.01)){const w=Math.atan2(o.x-ox,o.z-oz);o.dir=o.dir==null?w:angLerp(o.dir,w,Math.min(1,rdt*(naval(o.type)?2.5:12)))}}const of=num(o.from,D.seat),oh=o.type==='denizalti'&&!subSeen(o.x,o.z,of);if(o.fl&2){o.ft+=rdt;if(naval(o.type)){curTA=0;put(o.type,o.x,o.z,of,o.dir||0,false,-.45-Math.max(0,o.ft-.6)**1.6*.9,Math.min(.55,o.ft*.16));if(o.ft<3&&Math.random()<rdt*2)boom(o.x+(Math.random()-.5)*8,2.5,o.z+(Math.random()-.5)*8,3,'#ff7a2a')}else put(o.type,o.x,o.z,of,o.dir||0,false,Math.max(1,20-13*o.ft*o.ft),o.ft*1.1)}else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):null,0,o.fl&1?(now()/1200+o.sd)%1:null);if((o.type==='atli'||o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
+    for(const o of D.remote.values()){curTA=curTA2=0;if(o.sd==null)o.sd=Math.random()*1e3;curId=o.type==='balon'&&o.id!=null?o.id:o.sd;const ox=o.x,oz=o.z;
+      // fast things (missiles, bombers) are drawn where they must be by now, not where the last report had them: no lag, no straight-line drift
+      const fast=o.type==='fuze'||o.type==='ucak',age=Math.min(.6,(now()-(o.st||now()))/1000),gx=fast&&!(o.fl&2)?o.tx+(o.vx||0)*age:o.tx,gz=fast&&!(o.fl&2)?o.tz+(o.vz||0)*age:o.tz,kk=Math.min(1,rdt*(fast?9:3));o.x=lerp(o.x,gx,kk);o.z=lerp(o.z,gz,kk);
+      if(o.ty!=null){const oy=o.y==null?o.ty:o.y;o.y=lerp(oy,o.ty,Math.min(1,rdt*(fast?6:3)));o.vy=(o.y-oy)/Math.max(rdt,1e-3)}
+      if(o.bomb){o.bomb=0;if(o.type==='balon'){BTHROW.set(curId,now());const of2=BOFF.get(curId)||{x:0,z:0};ghostBomb(o.x+of2.x,20-4.2,o.z+of2.z,o.x+of2.x+(Math.random()-.5)*3,o.z+of2.z+(Math.random()-.5)*3)}
+        else if(o.type==='ucak'){const d0=o.dir||0;for(let k=0;k<2;k++)setTimeout(()=>{const y=(o.y||28)-1.2;ghostBomb(o.x,y,o.z,o.x+Math.sin(o.dir||d0)*12+(Math.random()-.5)*3,o.z+Math.cos(o.dir||d0)*12+(Math.random()-.5)*3)},k*250)}}{const mv=Math.hypot(o.x-ox,o.z-oz);if(mv>(naval(o.type)?.03:.01)){const w=Math.atan2(o.x-ox,o.z-oz);o.dir=o.dir==null?w:angLerp(o.dir,w,Math.min(1,rdt*(naval(o.type)?2.5:12)))}}const of=num(o.from,D.seat),oh=o.type==='denizalti'&&!subSeen(o.x,o.z,of);if(o.fl&2){o.ft+=rdt;if(naval(o.type)){curTA=0;put(o.type,o.x,o.z,of,o.dir||0,false,-.45-Math.max(0,o.ft-.6)**1.6*.9,Math.min(.55,o.ft*.16));if(o.ft<3&&Math.random()<rdt*2)boom(o.x+(Math.random()-.5)*8,2.5,o.z+(Math.random()-.5)*8,3,'#ff7a2a')}else put(o.type,o.x,o.z,of,o.dir||0,false,Math.max(1,20-13*o.ft*o.ft),o.ft*1.1)}else if(o.type==='fuze'&&o.y!=null){const sp=Math.hypot(o.vx||0,o.vz||0)||UNITS.fuze.sp,pt=-Math.atan2(o.vy||0,sp);put('fuze',o.x,o.z,of,o.dir||0,false,o.y,clamp(pt,-1.3,1.3));const b=Math.sin(o.dir||0),c=Math.cos(o.dir||0);flame(o.x-b*3.2,o.y,o.z-c*3.2,1.6,.12);if(Math.random()<.6)puff(o.x-b*3,o.y,o.z-c*3,1.3,2.2,.88,.3,.25)}
+        else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):o.type==='ucak'&&o.y!=null?o.y:null,o.type==='ucak'?-.06:0,o.fl&1?(now()/1200+o.sd)%1:null);if((o.type==='atli'||o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
   }
   for(const k of UKEYS)for(const m of IM[k]){const was=m.count;m.count=n[k];m.visible=n[k]>0;if(n[k]||was){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}
   chrFlush();
@@ -2502,7 +2568,7 @@ const RKM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.2,1.8,8).rotate
 const ZF=new THREE.Vector3(0,0,1),tv=new THREE.Vector3();
 function drawShells(dt){
   let a=0,b=0;
-  for(const s of SHELLS){
+  for(let i=SHELLS.length-1;i>=0;i--){const s=SHELLS[i];     // newest first: a fresh bomb is always drawn, even in the thick of a battle
     if(s.kind==='roket'){tv.set(s.vx,s.vy,s.vz).normalize();qt.setFromUnitVectors(ZF,tv);vp.set(s.x,s.y,s.z);mx.compose(vp,qt,vs);if(b<80)RKM.setMatrixAt(b++,mx);puff(s.x,s.y,s.z,.9,1.6,.9,.2,.15);flame(s.x-tv.x,s.y-tv.y,s.z-tv.z,1.4,.08);continue}
     const k=Math.min(1,s.t/s.dur),gy=s.y1!=null?s.y1:Math.max(heightAt(s.x1,s.z1),0),x=lerp(s.x0,s.x1,k),z=lerp(s.z0,s.z1,k),y=s.kind==='bomb'?lerp(s.y0,gy,k*k):lerp(s.y0,gy,k)+s.arc*4*k*(1-k);
     const sz=s.kind==='bomb'?.8:s.kind==='frag'?.28:.62;qt.identity();vp.set(x,y,z);vs.set(sz,sz,s.kind==='bomb'?1.8:sz);mx.compose(vp,qt,vs);if(a<220)SHM.setMatrixAt(a++,mx);
@@ -2583,7 +2649,7 @@ function animPlaza(dt){
   for(let i=FALL.length-1;i>=0;i--){const f=FALL[i];f.t+=dt;
     if(f.kind==='lower'){const k=Math.min(1,f.t/(f.o.userData.flat?.35:1.5));if(!f.o.userData.flat)f.o.rotation.x=-1.42*(1-k*k);else if(k<1)continue;     // it tips over and drops across, faster and faster, then slams down
       if(k>=1&&f.cb){FALL.splice(i,1);const g=f.o;g.updateMatrixWorld(true);const v=new THREE.Vector3(0,0,g.children.length?g.children[g.children.length-3]?.position.z||0:0);g.localToWorld(v);burst(v.x,1.4,v.z,14,['#6d4b2c','#4b3320','#a08560'],10,1.3,.35);splash(v.x,v.z,2.4);quake=Math.max(quake,.4);SES.para();f.cb();continue}
-      if(k>=1){FALL.splice(i,1);const b=f.b;b.lowering=false;b.down=false;navLand=null;const o=b.o||b.b;burst(o.x,1.4,o.z,14,['#6d4b2c','#4b3320','#a08560'],10,1.3,.35);puff(o.x,1.5,o.z,3,3.4,.7,1.4,1.2);splash(o.x,o.z,2.6);ripple(o.x,o.z,6);quake=Math.max(quake,.5);fxAt(ME,o.x,o.z,'dalga');SES.para();tip(TL('Tahta köprü kuruldu, yol açık!','The timber bridge is down, the way is open!'))}continue}
+      if(k>=1){FALL.splice(i,1);const b=f.b;b.lowering=false;b.down=false;b.upAt=now();navLand=null;const o=b.o||b.b;burst(o.x,1.4,o.z,14,['#6d4b2c','#4b3320','#a08560'],10,1.3,.35);puff(o.x,1.5,o.z,3,3.4,.7,1.4,1.2);splash(o.x,o.z,2.6);ripple(o.x,o.z,6);quake=Math.max(quake,.5);fxAt(ME,o.x,o.z,'dalga');SES.para();tip(TL('Tahta köprü kuruldu, yol açık!','The timber bridge is down, the way is open!'))}continue}
     if(f.kind==='rise2'){const k=Math.min(1,f.t/1.8),e=1-Math.pow(1-k,3);for(const m of f.o.children)m.position.y=m.userData.y-9*(1-e);if(k>=1)FALL.splice(i,1);continue}
     if(f.kind==='rise'){const k=Math.min(1,f.t/2.2),e=1-Math.pow(1-k,3);f.o.position.y=-9*(1-e);
       if(Math.random()<dt*14){const a=Math.random()*6.28,r=10+Math.random()*5;puff(Math.cos(a)*r,1,Math.sin(a)*r,2.2,2.4,.62,1.4,.8);if(k<.7)splash(Math.cos(a)*r,Math.sin(a)*r,1.2)}
@@ -2700,7 +2766,7 @@ function crater(x,z,r,remote){
   sinkGround(x,z,r);anyCrater=true;clearProps(x,z,r+1.6);tuftsOff(x,z,r+1.2);debris(x,z,r);
   const R=Math.ceil(r),cx=Math.round(x),cz=Math.round(z),D=craterDepth(r);
   for(let j=cz-R;j<=cz+R;j++)for(let i=cx-R;i<=cx+R;i++){const X=i+L,Z=j+L;if(X<0||Z<0||X>=GN||Z>=GN)continue;const d=Math.hypot(i-x,j-z)/r;if(d<1)CRD[X+Z*GN]=Math.min(CRMAX,Math.max(0,baseHeight(i,j)-.3),CRD[X+Z*GN]+D*(1-d*d)*(1-.7*Math.min(1,CRD[X+Z*GN]/CRMAX)))}
-  if(!remote&&!P.every(p=>!p.on||p===ME||p.bot))say('krater',[x|0,z|0,r]);
+  if(!remote&&!P.every(p=>!p.on||p===ME||p.bot)&&KRQ.length<60)KRQ.push([x|0,z|0,+r.toFixed(1)]);     // sent with the next snapshot: a bombing run must not use up the messages orders and bridges need
 }
 
 // ---------- camera and input ----------
@@ -2734,7 +2800,9 @@ function worldAt(sx,sy){ndc.set(sx/innerWidth*2-1,1-sy/innerHeight*2);ray.setFro
   return{x:o.x+d.x*hitT,z:o.z+d.z*hitT}}
 const ptr=new Map();let press=null,pinch=0,twist=null;
 let lastDown={t:0,x:0,y:0},boxS=null,cmdDraft=null,tapT=0;
-cv.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);press=ptr.size===1?{x:e.clientX,y:e.clientY,moved:false}:null;pinch=0;twist=null;paintAt=null;
+cv.addEventListener('pointerdown',e=>{if(e.isPrimary||e.pointerType==='mouse'){for(const k of [...ptr.keys()])if(k!==e.pointerId)ptr.delete(k)}     // a finger whose 'up' was lost must never leave the map stuck in pinch-zoom
+  for(const[k,o]of ptr)if(now()-(o.t||0)>4000)ptr.delete(k);
+  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,t:now()});cv.setPointerCapture(e.pointerId);press=ptr.size===1?{x:e.clientX,y:e.clientY,moved:false}:null;pinch=0;twist=null;paintAt=null;
   {const t=now(),dbl=t-lastDown.t<330&&Math.hypot(e.clientX-lastDown.x,e.clientY-lastDown.y)<45;lastDown={t,x:e.clientX,y:e.clientY};
    if(ptr.size===1&&build==='sil'){press=null;boxS={x0:e.clientX,y0:e.clientY,x1:e.clientX,y1:e.clientY,del:true};return}     // Erase: draw a frame round what should come down
    if(ptr.size===1&&!build&&(aim==='sec'||(!aim&&dbl))){clearTimeout(tapT);press=null;cmdDraft=null;boxS={x0:e.clientX,y0:e.clientY,x1:e.clientX,y1:e.clientY};lastDown.t=0;return}
@@ -2746,7 +2814,7 @@ cv.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clien
 cv.addEventListener('pointermove',e=>{
   const o=ptr.get(e.pointerId);
   if(!o){if(build||aim==='fuze')hover(e.clientX,e.clientY);return}
-  const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;
+  const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;o.t=now();
   if(boxS&&ptr.size===1){boxS.x1=e.clientX;boxS.y1=e.clientY;return}
   if(runDrag&&ptr.size===1&&RUN){bozShow(e);const p=worldAt(e.clientX,e.clientY);if(p){if(runDrag==='move')runMove(p);else{const a=Math.atan2(p.z-RUN.z,p.x-RUN.x);if(Math.hypot(p.x-RUN.x,p.z-RUN.z)>4)RUN.a=a}}return}
   if(cmdDraft&&ptr.size===1&&press){if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>9)press.moved=true;if(press.moved){bozShow(e);const p=worldAt(e.clientX,e.clientY);if(p){const q=clampV(p),l=cmdDraft[cmdDraft.length-1];if(Math.hypot(q.x-l.x,q.z-l.z)>=4)cmdDraft.push(q)}}return}
@@ -2767,7 +2835,9 @@ const up=e=>{ptr.delete(e.pointerId);twist=null;pinch=0;const pr=press;press=nul
   if(cmdDraft){const d=cmdDraft;cmdDraft=null;if(pr&&pr.moved&&e.type==='pointerup'&&d.length>1){order(d,[e.clientX,e.clientY]);return}}
   if(draft)endRoute(e.type==='pointerup');if(pr&&!pr.moved&&e.type==='pointerup')tap(e.clientX,e.clientY);
   }catch(err){oops(err)}};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',e=>{if(ptr.has(e.pointerId))up(Object.assign({},{pointerId:e.pointerId,type:'pointercancel',clientX:e.clientX,clientY:e.clientY}))});
+// every finger lifted (or the app sent to the background): nothing stays held
+addEventListener('touchend',e=>{if(!e.touches||!e.touches.length){if(ptr.size)ptr.clear();pinch=0;twist=null}},{passive:true});addEventListener('touchcancel',()=>{ptr.clear();pinch=0;twist=null;press=null},{passive:true});document.addEventListener('visibilitychange',()=>{ptr.clear();pinch=0;press=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();view.td=clamp(view.td*(e.deltaY>0?1.12:.89),DMIN,DMAX)},{passive:false});
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;const k=e.key.toLowerCase();keys.add(k);if(k==='h')toggleHud();if(k==='escape'){setBuild(null);setAim(null);pick(null);SEL=[];syncCmd()}});
@@ -2895,7 +2965,7 @@ function tap(sx,sy){
   const wasC=castleSel;if(castleSel){castleSel=false;$('csel').hidden=true}
   if(aim==='fuze'){const c=unitAtScreen(sx,sy);fireAt(c&&!allied(c.from,ME.seat)&&c.type!=='isci'&&c.type!=='fuze'?c:p,!!c&&!allied(c.from,ME.seat)&&c.type!=='isci'&&c.type!=='fuze');return}
   if(aim==='rota')return;
-  if(aim==='alan'){if(rallyOk(ME.seat,p.x,p.z)){moveRally(ME.seat,p.x,p.z);setAim(null);tip(TL('Birlik alanı taşındı','Muster field moved'))}else tip(TL('Buraya olmaz: kendi bölgende, kaleden biraz uzakta ve yapıların dışında bir yer seç','Not here: pick a spot on your land, a little away from the castle and clear of buildings'));return}
+  if(aim==='alan'){const q=rallyNear(ME.seat,p.x,p.z);if(q){moveRally(ME.seat,q.x,q.z);setAim(null);tip(TL('Birlik alanı taşındı','Muster field moved'))}else tip(TL('Burası kendi bölgende değil ya da çok uzak: kendi adanda boş bir yere dokun','That is not on your land or too far: tap an open spot on your own island'));return}
   if(!build){const c=unitAtScreen(sx,sy);
     if(c&&SEL.length&&!allied(c.from,ME.seat)&&c.type!=='isci'){lockOrder(c);return}   // picked units go for the enemy tapped
     if(c&&!(SEL.length&&c.from!==ME.seat)){if(c.from===ME.seat&&CMDABLE.has(c.type)){SEL=[c.id];selSeen.clear();selSeen.set(c.id,now());syncCmd()}pick(null);unitInfo(c);return}
@@ -2987,8 +3057,8 @@ function pick(t){picked=t;if(t){castleSel=false;$('csel').hidden=true}if(!t){rin
 // ---------- settings ----------
 function setGfx(m){if(!GFX[m])return;gfxMode=m;try{localStorage.setItem('cephe_gfx',m)}catch(e){}const G=GFX[m];DPR0=DPR=Math.min(G.dpr[SMALL?0:1],devicePixelRatio||1);renderer.setPixelRatio(DPR);size();sun.castShadow=G.sh;sun.shadow.needsUpdate=true;frameCap=G.cap;drawSettings()}
 // a new match with the same players: everyone's screen reloads straight into it
-function bye(){SES.pause();setTimeout(()=>location.reload(),160)}
-function restartWith(m){try{sessionStorage.setItem('cephe_auto',JSON.stringify({m,id:A.id}))}catch(e){}beat(true);SES.pause();setTimeout(()=>location.reload(),350)}
+function bye(){dropMatch();SES.pause();setTimeout(()=>location.reload(),160)}
+function restartWith(m){dropMatch();try{sessionStorage.setItem('cephe_auto',JSON.stringify({m,id:A.id}))}catch(e){}beat(true);SES.pause();setTimeout(()=>location.reload(),350)}
 function newMatch(){const m={room:'r'+Math.random().toString(36).slice(2,12),players:A.players,duel:DUEL,tutorial:TUT};say('yenimac',{m,by:ME.seat});tip(TL('Yeni maç başlıyor…','A new match is starting…'));restartWith(m)}
 function onNewMatch(x){if(!x||!x.m||!Array.isArray(x.m.players)||!x.m.players.some(p=>p&&p.id===A.id)||typeof x.m.room!=='string')return;const by=clamp(num(x.by,0),0,3);
   tip((P[by]?P[by].name:'')+TL(' yeni maç başlattı',' started a new match'));restartWith({room:x.m.room.slice(0,40),players:x.m.players.slice(0,4),duel:!!x.m.duel,tutorial:false})}
@@ -3355,9 +3425,12 @@ cv.addEventListener('webglcontextrestored',()=>{report('gpu','webgl context rest
 setInterval(()=>{           // runs even when the tab is in the background
   const t=now(),dt=Math.min(1,(t-lastSim)/1000);lastSim=t;
   try{for(let r=dt;r>0;r-=.05)sim(Math.min(r,.05))}catch(e){oops(e)}
-  snapAcc+=dt;if(snapAcc>=.5){snapAcc=0;try{snapshot();for(const D of P)if(D.on&&D!==ME&&!D.bot&&!D.dead&&t-D.seen>25000)eliminate(D);checkEnd()}catch(e){oops(e)}}
+  snapAcc+=dt;if(snapAcc>=.5){snapAcc=0;try{snapshot();for(const D of P){if(!D.on||D===ME||D.bot||D.dead)continue;const gone=t-D.seen;
+      if(gone>9000&&!D.gone){D.gone=true;tip(EN?`${D.name} lost the connection. Waiting 2 minutes for them to come back…`:`${D.name} oyundan düştü. Geri dönmesi için 2 dakika bekleniyor…`)}
+      if(gone>GRACE)eliminate(D)}lostBanner(t);checkEnd()}catch(e){oops(e)}}
+  saveAcc+=dt;if(saveAcc>=2){saveAcc=0;saveMatch()}
 },33);
-let longF=0;
+let longF=0,saveAcc=0;
 // never more than about 60 pictures a second, even on 90 and 120 Hz phones: the eye can't tell, the battery can
 let lastDraw=0;const sunAt=new THREE.Vector3();
 function setLoad(){SMOKE.cap=Math.round(SMOKE.cap0*(load?.5:1));FIRE.cap=Math.round(FIRE.cap0*(load?.6:1));while(SMOKE.list.length>SMOKE.cap)SMOKE.list.shift();while(FIRE.list.length>FIRE.cap)FIRE.list.shift();sun.castShadow=GFX[gfxMode].sh&&load<2;sun.shadow.needsUpdate=true}
@@ -3388,7 +3461,7 @@ function frameBody(t){
 }
 let fno=0,lockTipT=0;
 buildGround();buildOuter();buildWater();buildBridges();buildForest();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
-size();mkHud();connect();applyCam(1);if(TUT)mkTut();
+size();mkHud();connect();applyCam(1);if(TUT)mkTut();if(A.rejoin)restoreMatch(A.rejoin);
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;if(!GFX[gfxMode].sh)sun.castShadow=false;
 // draw every kind of object once, out of sight, so no shader is ever built in the middle of a fight
 // shaders are compiled in the background before the first picture: one huge first frame can make a phone's GPU give up

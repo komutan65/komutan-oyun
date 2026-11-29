@@ -29,3 +29,7 @@
 #lCodeV{font:700 40px/1.1 Georgia,serif;letter-spacing:8px;color:#ffe08a;user-select:text;-webkit-user-select:text}
 
 #lOnline{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;margin:0;padding:3px 9px;font-size:11px;color:#9df0b4;background:rgba(10,18,30,.55);border-radius:10px;letter-spacing:.2px;z-index:5;pointer-events:none}
+
+#lBack2{background:linear-gradient(#3f9a52,#226b33);border-color:#9df0b4;color:#f2fff4;font-size:19px;animation:lb2 1.4s ease-in-out infinite}
+#lBack2 small{display:block;font:400 13px Georgia,serif;opacity:.9;margin-top:3px}
+@keyframes lb2{50%{box-shadow:0 0 0 6px rgba(157,240,180,.25)}}
