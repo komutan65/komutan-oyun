@@ -210,15 +210,15 @@ export function tbox(w,h,d,c){const g=new THREE.BoxGeometry(w,h,d),uv=g.attribut
 export function tcyl(r1,r2,h,n,c,open){const g=new THREE.CylinderGeometry(r1,r2,h,n,1,!!open),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*6.283*r1/2.6,uv.getY(i)*h/2.6);return col(g,c||'#ffffff')}
 // three kinds of castle: round towers and a square keep; square towers and a round keep in warm sandstone; tall dark walls with eight-sided towers
 export function makeCastles(){const tex=brickTex(),stoneM=seeThrough(new THREE.MeshLambertMaterial({map:tex,vertexColors:true}),'stone'),list=[];
-  for(const C of CASTLES){const v=C.k%3,lower=[],upper=[],roof=[],segs=[],L=CW,H=v===2?8.5:7,T=1.8,c=Math.cos(C.a),s=Math.sin(C.a);
+  for(const C of CASTLES){const v=C.k%3,lower=[],upper=[],roof=[],segs=[],wlow=[],wl=[],L=CW,H=v===2?8.5:7,T=1.8,c=Math.cos(C.a),s=Math.sin(C.a);
     const ST=['#ffffff','#f2dfbd','#b9bcc8'][v],CAP=['#e8e4dc','#fff0d0','#d0d2dc'][v];
     const W=(x,z)=>({x:C.x+x*c+z*s,z:C.z-x*s+z*c});const add=(arr,g,x,y,z,ry)=>{if(ry)g.rotateY(ry);g.translate(x,y,z);arr.push(g)};
     const wall=(x1,z1,x2,z2)=>{const len=Math.hypot(x2-x1,z2-z1),a=Math.atan2(x2-x1,z2-z1),mx=(x1+x2)/2,mz=(z1+z2)/2;
-      add(lower,tbox(T,H*.4,len,ST),mx,H*.2,mz,a);add(upper,tbox(T,H*.6,len,ST),mx,H*.7,mz,a);
+      add(wlow,tbox(T,H*.4,len,ST),mx,H*.2,mz,a);add(upper,tbox(T,H*.6,len,ST),mx,H*.7,mz,a);wl.push([x1,z1,x2,z2]);
       const n=Math.floor(len/1.6);for(let k=0;k<n;k++){const u=-len/2+(k+.5)*len/n,ox=Math.sin(a)*u,oz=Math.cos(a)*u,nx=Math.cos(a),nz=-Math.sin(a),out=(mx*nx+mz*nz)>0?1:-1;if(k%2===0)add(upper,tbox(.5,1,len/n*.9,CAP),mx+ox+nx*out*.6,H+.5,mz+oz+nz*out*.6,a)}
       // a stone string course and a sloped plinth at the foot: walls that look built, not boxes
-      add(lower,tbox(T+.5,.9,len,CAP),mx,.3,mz,a);add(upper,tbox(T+.25,.25,len,CAP),mx,H*.55,mz,a);
-      const p=W(x1,z1),q2=W(x2,z2);segs.push([p.x,p.z,q2.x,q2.z,1.3])};
+      add(wlow,tbox(T+.5,.9,len,CAP),mx,.3,mz,a);add(upper,tbox(T+.25,.25,len,CAP),mx,H*.55,mz,a);
+      const p=W(x1,z1),q2=W(x2,z2);segs.push([p.x,p.z,q2.x,q2.z,1.3,1])};
     wall(-L,-L,L,-L);wall(L,-L,L,L);wall(-L,-L,-L,L);wall(-L,L,-3.2,L);wall(3.2,L,L,L);
     const tops=[];const TH=v===0?12:v===1?12.6:13.5;
     for(const[x,z]of[[-L,-L],[L,-L],[-L,L],[L,L]]){
@@ -249,12 +249,15 @@ export function makeCastles(){const tex=brickTex(),stoneM=seeThrough(new THREE.M
     // when a castle falls its stones pile up along the inside of the walls (never across the gate); every heap is solid
     const rub=[],rsegs=[];let rs=C.k*31+7;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;for(let k=0;k<30;k++){const sd=k%4,u=(R()*2-1)*(L-4),dpt=L-2.2-R()*1.6;let x,z;if(sd===0){x=u;z=-dpt}else if(sd===1){x=dpt;z=u}else if(sd===2){x=-dpt;z=u}else{x=u;z=dpt;if(Math.abs(x)<6)continue}
       const sz=.7+R()*1.2,g=new THREE.DodecahedronGeometry(sz,0);g.scale(1,.7,1);g.translate(x,sz*.35,z);rub.push(col(g,R()<.5?'#8a847a':'#9b9488'));const w=W(x,z);rsegs.push([w.x,w.z,w.x,w.z,sz*.85])}
+    for(const[x1,z1,x2,z2]of wl){const len=Math.hypot(x2-x1,z2-z1),a=Math.atan2(x2-x1,z2-z1),ux=(x2-x1)/len,uz=(z2-z1)/len;let t0=0;
+      while(t0<len-1){const pl=2.2+R()*3.2,t1=Math.min(len,t0+pl),gap=3+R()*2.4;if(t1-t0>1.2){const h=.8+R()*1.9,mx=x1+ux*(t0+t1)/2,mz=z1+uz*(t0+t1)/2;add(rub,tbox(T,h,t1-t0,ST),mx,h/2,mz,a);
+          const p=W(x1+ux*t0,z1+uz*t0),q2=W(x1+ux*t1,z1+uz*t1);rsegs.push([p.x,p.z,q2.x,q2.z,1.2])}t0=t1+gap}}
     const mk=(arr,mat)=>{const g=merge(arr,true);const m=new THREE.Mesh(g,mat);m.position.set(C.x,C.y-.3,C.z);m.rotation.y=C.a;m.scale.y=CSY;m.castShadow=m.receiveShadow=true;S.scene.add(m);return m};
-    const lo=mk(lower,stoneM),up=mk(upper,stoneM),rm=new THREE.MeshLambertMaterial({vertexColors:true,color:'#9a9a9a'}),ro=mk(roof,seeThrough(rm,'roof')),ru=mk(rub,new THREE.MeshLambertMaterial({vertexColors:true}));ru.visible=false;
+    const lo=mk(lower,stoneM),wlo=mk(wlow,stoneM),up=mk(upper,stoneM),rm=new THREE.MeshLambertMaterial({vertexColors:true,color:'#9a9a9a'}),ro=mk(roof,seeThrough(rm,'roof')),ru=mk(rub,stoneM);ru.visible=false;
     // the treasure chest stands against the left wall, facing into the yard; ten places for horses: five under the stable roof, five more in front
     const gate=W(0,L+5),yard=W(0,6),ch=W(-L+2.1,9),stable=[0,1,2,3,4,5,6,7,8,9].map(i=>{const w=W(i<5?L-4.2:L-7.4,-9+(i%5)*3.6);return{x:w.x,z:w.z,a:C.a-Math.PI/2}});segs.push([ch.x,ch.z,ch.x,ch.z,1])
     up.userData.m0=stoneM;lo.userData.m0=stoneM;
-    list.push({...C,lo,up,ro,ru,rm,segs,gate,yard,W,v,tops:tops.map(t=>{const w=W(t.x,t.z);return{x:w.x,y:C.y-.3+t.y*CSY,z:w.z}}),chest:{x:ch.x,z:ch.z,a:C.a+Math.PI/2},stable,rsegs})}
+    list.push({...C,lo,wlo,up,ro,ru,rm,segs,gate,yard,W,v,tops:tops.map(t=>{const w=W(t.x,t.z);return{x:w.x,y:C.y-.3+t.y*CSY,z:w.z}}),chest:{x:ch.x,z:ch.z,a:C.a+Math.PI/2},stable,rsegs})}
   // the treasure chests, one in each castle yard, and the gold heaped in them
   // a strongbox: oak planks bound in dark iron, gilt corners, a lock plate and a ring handle on each side
   const IRON='#34343a',GILT='#d9b24a',BX=(w,h,d,x,y,z,c)=>col(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
@@ -272,7 +275,7 @@ export function drawChests(gold){const {CB,CL,CG}=S.chestM;let g=0;S.castles.for
 // f: 1 solid .. ~.15 nearly clear (the walls and roofs between the camera and the commander)
 export function castleFade(k,f){return;const c=S.castles[k];if(!c.upT){c.upT=c.up.material.clone();c.upT.transparent=true;c.upT.depthWrite=false;c.roT=c.rm.clone();c.roT.transparent=true;c.roT.depthWrite=false;c.loT=c.upT}
   const see=f<.97;c.up.material=see?c.upT:c.up.userData.m0;c.ro.material=see?c.roT:c.rm;c.upT.opacity=f;c.roT.opacity=f;c.roT.color.copy(c.rm.color);c.up.castShadow=true}
-export function castleLook(k,colr,ruined){const c=S.castles[k];c.rm.color.copy(colr);c.up.visible=!ruined;c.ro.visible=!ruined;c.ru.visible=!!ruined;c.lo.scale.y=(ruined?.55:1)*CSY}
+export function castleLook(k,colr,ruined){const c=S.castles[k];c.rm.color.copy(colr);c.up.visible=!ruined;c.ro.visible=!ruined;c.ru.visible=!!ruined;c.wlo.visible=!ruined;c.lo.scale.y=(ruined?.55:1)*CSY}
 
 // ---------- the closing ring: a tall shimmering wall, a square with rounded corners, that closes in on a different place every match ----------
 // one strip of points round the four corner arcs; the shader puts each point where the square of this moment has it

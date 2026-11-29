@@ -43,7 +43,25 @@ export function makeSites(seed){const R=rng((seed^0x5eed1234)>>>0),out=[];let gu
   // one or two legendary weapons (level 10), always somewhere hidden or deep, near the middle
   const inner=out.filter(o=>Math.hypot(o.x,o.z)<620).sort((a,b)=>((b.kind==='gizli'||b.kind==='harabe')-(a.kind==='gizli'||a.kind==='harabe'))||R()-.5);
   for(const o of inner.slice(0,1+(R()<.5?1:0)))o.chests[o.chests.length-1].lv=10;
+  // far out near the edges of the land lie a few well-hidden stashes with fine weapons (7 to 10): whoever starts far from the middle has something to run for
+  const R2=rng((seed^0xb0a7c3)>>>0);let far=0,g2=0;
+  while(far<8&&g2++<40000){const a=R2()*6.283,d=860+R2()*(HALF-1000),x=Math.cos(a)*d,z=Math.sin(a)*d,h=height(x,z);
+    if(Math.max(Math.abs(x),Math.abs(z))>HALF-120||h<3||h>80||slope(x,z)>.3||lakeK(x,z)>0||edgeK(x,z)>.01)continue;
+    if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<80)||out.some(o=>Math.hypot(o.x-x,o.z-z)<70))continue;
+    const o={i:out.length,x,z,y:groundAt(x,z),a:R2()*6.283,kind:'gizli',base:8,chests:[],segs:[],gates:[],far:true};o.W=(lx,lz)=>({x:o.x+lx*Math.cos(o.a)+lz*Math.sin(o.a),z:o.z-lx*Math.sin(o.a)+lz*Math.cos(o.a)});o.L=(X,Z)=>{const dx=X-o.x,dz=Z-o.z,c=Math.cos(o.a),s=Math.sin(o.a);return{x:dx*c-dz*s,z:dx*s+dz*c}};
+    o.chests.push({i:o.i,j:0,x,z,a:o.a,lv:far===0?10:7+Math.floor(R2()*3),taken:false,props:0});out.push(o);far++}
+  // three field cannons hidden in out-of-the-way places: the first commander to reach one takes it
+  let guns=0;g2=0;while(guns<3&&g2++<40000){const a=R2()*6.283,d=420+R2()*620,x=Math.cos(a)*d,z=Math.sin(a)*d,h=height(x,z);
+    if(h<3||h>70||slope(x,z)>.22||lakeK(x,z)>0||edgeK(x,z)>.01||wetK(x,z)<.06)continue;if(CASTLES.some(c=>Math.hypot(c.x-x,c.z-z)<90)||out.some(o=>Math.hypot(o.x-x,o.z-z)<80))continue;
+    const o={i:out.length,x,z,y:groundAt(x,z),a:R2()*6.283,kind:'gizli',base:5,chests:[],segs:[],gates:[]};o.W=(lx,lz)=>({x:o.x+lx*Math.cos(o.a)+lz*Math.sin(o.a),z:o.z-lx*Math.sin(o.a)+lz*Math.cos(o.a)});o.L=(X,Z)=>{const dx=X-o.x,dz=Z-o.z,c=Math.cos(o.a),s=Math.sin(o.a);return{x:dx*c-dz*s,z:dx*s+dz*c}};
+    o.chests.push({i:o.i,j:0,x:x+Math.cos(o.a)*2.6,z:z-Math.sin(o.a)*2.6,a:o.a,lv:5,taken:false,props:0,k:'top'});out.push(o);guns++}
+  // every weapon is a sword or a crossbow
+  for(const o of out)for(const c of o.chests)if(!c.k)c.k=R2()<.5?'k':'a';
   return out}
+// the wooden watchtowers keep a crossbow up among their legs: a fine one now and then
+export function addTowerChests(sites,towers,seed){const R=rng((seed^0x70e3)>>>0);
+  for(const t of towers){const o={i:sites.length,x:t.x,z:t.z,y:groundAt(t.x,t.z),a:t.a,kind:'kulecik',base:4,chests:[],segs:[],gates:[]};o.W=(lx,lz)=>({x:o.x+lx*Math.cos(o.a)+lz*Math.sin(o.a),z:o.z-lx*Math.sin(o.a)+lz*Math.cos(o.a)});o.L=(X,Z)=>{const dx=X-o.x,dz=Z-o.z,c=Math.cos(o.a),s=Math.sin(o.a);return{x:dx*c-dz*s,z:dx*s+dz*c}};
+    const d=Math.hypot(t.x,t.z);o.chests.push({i:o.i,j:0,x:t.x,z:t.z,a:t.a,lv:clamp((d<500?6:d<850?5:4)+Math.floor(R()*3),3,9),taken:false,props:0,k:'a'});sites.push(o)}}
 // inside a walled site's footprint?
 export function inSite(o,x,z,m=0){const D=DIM[o.kind];if(!D.hw)return false;const l=o.L(x,z);return Math.abs(l.x)<D.hw-m&&Math.abs(l.z)<D.hd-m}
 export function siteAt(sites,x,z){for(const o of sites){if(Math.abs(o.x-x)>9||Math.abs(o.z-z)>9)continue;if(inSite(o,x,z))return o}return null}
@@ -125,13 +143,13 @@ export async function makeSiteMeshes(sites,V){const N=sites.length,R=rng(91);
 const m4=new THREE.Matrix4(),m5=new THREE.Matrix4(),m6=new THREE.Matrix4(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),vp=new THREE.Vector3(),vs=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),tc=new THREE.Color();
 const LVCOL=LVC.map(c=>new THREE.Color(c)),ONE=new THREE.Vector3(1,1,1),SEVEN=new THREE.Vector3(7,7,7);
 export function drawSites(cx,cz,t){const T=S.sites;if(!T)return;const cnt=new Map();const put=(m,mat,c)=>{if(!m)return;const i=cnt.get(m)||0;if(i>=m.instanceMatrix.count)return;m.setMatrixAt(i,mat);if(c)m.setColorAt(i,c);cnt.set(m,i+1)};
-  let g=0;for(const o of T.list){const d=Math.hypot(o.x-cx,o.z-cz);if(d>900)continue;const K=T.kinds[o.kind];if(!K)continue;q.setFromAxisAngle(UP,o.a);
+  let g=0;for(const o of T.list){const d=Math.hypot(o.x-cx,o.z-cz);if(d>900)continue;const K=T.kinds[o.kind]||[];q.setFromAxisAngle(UP,o.a);
     m4.compose(vp.set(o.x,o.y-.12,o.z),q,o.kind==='harabe'&&T.kinds.fici?SEVEN:ONE);put(K[o.i%K.length],m4);if(d>220)continue;
-    for(const c of o.chests){const y=groundAt(c.x,c.z),P=T.tiers[tierOf(c.lv)];q.setFromAxisAngle(UP,c.a);m4.compose(vp.set(c.x,y,c.z),q,ONE);tc.copy(LVCOL[c.lv-1]);put(P.body,m4,tc);
+    for(const c of o.chests){if(c.k==='top')continue;const y=groundAt(c.x,c.z),P=T.tiers[tierOf(c.lv)];q.setFromAxisAngle(UP,c.a);m4.compose(vp.set(c.x,y,c.z),q,ONE);tc.copy(LVCOL[c.lv-1]);put(P.body,m4,tc);
       // the lid: shut, or thrown open once the weapon is taken
       m5.makeTranslation(0,P.h,-P.d/2).multiply(m6.makeRotationX(c.taken?-1.9:0));m5.multiply(m6.makeTranslation(0,0,P.d/2));put(P.lid,m6.multiplyMatrices(m4,m5),tc);
       // barrels and crates half hide it
-      if(T.kinds.fici&&o.kind!=='gizli')for(let k=0;k<=c.props;k++){const side=k%2?1:-1,f=k<2?T.kinds.fici[0]:T.kinds.sandik[0];m5.compose(vp.set(side*(1.4+k*.2),0,.9+k*.45),q2.setFromAxisAngle(UP,k*1.7+c.j),SEVEN);put(f,m6.multiplyMatrices(m4,m5))}
+      if(T.kinds.fici&&o.kind!=='gizli'&&o.kind!=='kulecik')for(let k=0;k<=c.props;k++){const side=k%2?1:-1,f=k<2?T.kinds.fici[0]:T.kinds.sandik[0];m5.compose(vp.set(side*(1.4+k*.2),0,.9+k*.45),q2.setFromAxisAngle(UP,k*1.7+c.j),SEVEN);put(f,m6.multiplyMatrices(m4,m5))}
       if(!c.taken&&c.lv>=7&&d<70&&g<T.glow.instanceMatrix.count){const s=.8+.2*Math.sin(t*3+c.i+c.j)+(c.lv-6)*.12;m5.compose(vp.set(c.x,y+.6,c.z),q2.identity(),vs.set(s,s*.7,s));T.glow.setMatrixAt(g,m5);T.glow.setColorAt(g++,tc.copy(LVCOL[c.lv-1]).multiplyScalar(.7))}}}
   for(const K of Object.values(T.kinds))for(const m of K){m.count=cnt.get(m)||0;m.instanceMatrix.needsUpdate=true}
   for(const P of T.tiers)for(const m of[P.body,P.lid]){m.count=cnt.get(m)||0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
