@@ -75,7 +75,7 @@ async function enter(m){
   onlineAt(m.tutorial?'egitim':'oyun');
   window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261130b')}else{await import('./oyun.js?v=20261130b');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261130c')}else{await import('./oyun.js?v=20261130c');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){
@@ -121,6 +121,7 @@ $('lBack').onclick=()=>{err('');$('lFriends').hidden=true;$('lHome').hidden=fals
 $('lTut').onclick=()=>{
   try{localStorage.setItem('cephe_name',nick())}catch(e){}
   $('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;$('lCancel').hidden=true;
+  if(big){enter({room:'mdntut'+Math.random().toString(36).slice(2,8),big:true,tutorial:true,seed:20261130,t0:Date.now()+800,players:[{id,name:nick()}]});return}
   enter({room:'egitim'+Math.random().toString(36).slice(2,10),duel:true,tutorial:true,players:[{id,name:nick()},{id:'b1',name:L('Eğitim rakibi','Practice rival'),bot:1}]});
 };
 try{if(!localStorage.getItem('cephe_egitim'))$('lTut').classList.add('go')}catch(e){}
@@ -132,7 +133,7 @@ $('lCopy').onclick=async()=>{
 // mode switch: four corners, or one against one
 var lastDuel=false;
 function setMode(d,b){if(!b)lastDuel=!!d;
-  duel=!!d&&!b;big=!!b;MAXP=big?20:duel?2:4;$('m4').classList.toggle('on',!duel&&!big);$('m2').classList.toggle('on',duel);if($('m20'))$('m20').classList.toggle('on',big);if($('mcK'))$('mcK').classList.toggle('on',!big);if($('lTut'))$('lTut').hidden=big;
+  duel=!!d&&!b;big=!!b;MAXP=big?20:duel?2:4;$('m4').classList.toggle('on',!duel&&!big);$('m2').classList.toggle('on',duel);if($('m20'))$('m20').classList.toggle('on',big);if($('mcK'))$('mcK').classList.toggle('on',!big);if($('lTut')){$('lTut').hidden=false;$('lTut').textContent=big?L('Nasıl oynanır? (Büyük Harita eğitimi)','How to play (Big Map lesson)'):L('Nasıl oynanır? (kısa eğitim)','How to play (short lesson)');try{$('lTut').classList.toggle('go',!localStorage.getItem(big?'mdn_egitim':'cephe_egitim'))}catch(e){}}
   if(big){$('lBots').textContent=L('Yapay zekayla oyna (20 kişi)','Play with the computer (20)');$('lInvite').textContent=L('Arkadaşlarınla oyna','Play with friends');$('lPlay').textContent=L('OYNA','PLAY');return}
   $('lBots').textContent=d?L('Yapay zekaya karşı 1v1','1v1 against the computer'):L('Yapay zekaya karşı oyna','Play against the computer');$('lInvite').textContent=d?L('Arkadaşınla 1v1','1v1 with a friend'):L('Arkadaşlarınla oyna','Play with friends');$('lPlay').textContent=d?L('1v1 OYNA','PLAY 1v1'):L('OYNA','PLAY');
 }

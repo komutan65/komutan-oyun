@@ -4,8 +4,8 @@
    (the ring closes there) and in hidden places. Where they stand and what they hold comes from the match seed,
    so it changes every match and nobody can learn a route by heart. */
 import * as THREE from 'three';
-import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES,ARENA} from './dunya.js?v=20261130b';
-import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261130b';
+import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES,ARENA} from './dunya.js?v=20261130c';
+import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261130c';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const CENTER_R=360;          // castles this near the middle can't be chosen at the start
 export const LVC=['#a7a7a7','#c4ccd6','#e8eef6','#8fb4ff','#5d8dff','#ffe08a','#ffc23a','#ffa81e','#ff4a3a','#c38cff'];   // level colours 1..10
@@ -144,7 +144,7 @@ const m4=new THREE.Matrix4(),m5=new THREE.Matrix4(),m6=new THREE.Matrix4(),q=new
 const LVCOL=LVC.map(c=>new THREE.Color(c)),ONE=new THREE.Vector3(1,1,1),SEVEN=new THREE.Vector3(7,7,7);
 export function drawSites(cx,cz,t){const T=S.sites;if(!T)return;const cnt=new Map();const put=(m,mat,c)=>{if(!m)return;const i=cnt.get(m)||0;if(i>=m.instanceMatrix.count)return;m.setMatrixAt(i,mat);if(c)m.setColorAt(i,c);cnt.set(m,i+1)};
   let g=0;for(const o of T.list){const d=Math.hypot(o.x-cx,o.z-cz);if(d>900)continue;const K=T.kinds[o.kind]||[];q.setFromAxisAngle(UP,o.a);
-    m4.compose(vp.set(o.x,o.y-.12,o.z),q,o.kind==='harabe'&&T.kinds.fici?SEVEN:ONE);put(K[o.i%K.length],m4);if(d>220)continue;
+    m4.compose(vp.set(o.x,o.y-.12,o.z),q,o.kind==='harabe'&&T.kinds.fici?SEVEN:ONE);put(K[o.kind==='kale'?(o.br<0?0:1):o.i%K.length],m4);     // the fort ruin is drawn with its breach on the same side as the gap you can walk throughif(d>220)continue;
     for(const c of o.chests){if(c.k==='top')continue;const y=groundAt(c.x,c.z),P=T.tiers[tierOf(c.lv)];q.setFromAxisAngle(UP,c.a);m4.compose(vp.set(c.x,y,c.z),q,ONE);tc.copy(LVCOL[c.lv-1]);put(P.body,m4,tc);
       // the lid: shut, or thrown open once the weapon is taken
       m5.makeTranslation(0,P.h,-P.d/2).multiply(m6.makeRotationX(c.taken?-1.9:0));m5.multiply(m6.makeTranslation(0,0,P.d/2));put(P.lid,m6.multiplyMatrices(m4,m5),tc);

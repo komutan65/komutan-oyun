@@ -34,11 +34,19 @@ export{rawHeight}
 // ---------- castles: 24 of them spread over the land, each on ground levelled for it ----------
 const CN_=['Akkale','Karakale','Demirkale','Taşkale','Kartalkale','Kurtkale','Altınkale','Gümüşkale','Yeşilkale','Kızılkale','Ulukale','Sarıkale','Mavikale','Dağkale','Gölkale','Ormankale','Rüzgarkale','Şahinkale','Aslankale','Ayıkale','Boğakale','Geyikkale','Turnakale','Kuzgunkale'];
 const CNE=['White Keep','Black Keep','Iron Keep','Stone Keep','Eagle Keep','Wolf Keep','Gold Keep','Silver Keep','Green Keep','Red Keep','High Keep','Yellow Keep','Blue Keep','Hill Keep','Lake Keep','Wood Keep','Wind Keep','Falcon Keep','Lion Keep','Bear Keep','Bull Keep','Stag Keep','Crane Keep','Raven Keep'];
-export const CASTLES=(()=>{const R=rng(9001),out=[];let guard=0,md=330;
-  while(out.length<24&&guard++<40000){if(guard%4000===0)md-=25;const x=(R()-.5)*(HALF*2-700),z=(R()-.5)*(HALF*2-700);
-    let lo=1e9,hi=-1e9,ok=true;for(let a=0;a<6.28&&ok;a+=.5)for(const r of[0,14,26]){const h=rawHeight(x+Math.cos(a)*r,z+Math.sin(a)*r);if(h<3){ok=false;break}lo=Math.min(lo,h);hi=Math.max(hi,h)}
-    if(!ok||hi-lo>9||lakeK(x,z)>0||edgeK(x,z)>.05)continue;if(out.some(c=>Math.hypot(c.x-x,c.z-z)<md))continue;
-    out.push({x,z,y:(lo+hi)/2+.4,ad:CN_[out.length],en:CNE[out.length],k:out.length,a:Math.round(R()*4)*Math.PI/2})}
+// twenty castles, one for each commander, spread evenly round the outer land with wide room between them:
+// nobody starts much nearer the middle (and the arena) than anybody else
+export const CASTLES=(()=>{const R=rng(9001),out=[];
+  const ok=(x,z)=>{let lo=1e9,hi=-1e9;for(let a=0;a<6.28;a+=.5)for(const r of[0,14,26]){const h=rawHeight(x+Math.cos(a)*r,z+Math.sin(a)*r);if(h<3)return null;lo=Math.min(lo,h);hi=Math.max(hi,h)}
+    if(hi-lo>12||lakeK(x,z)>0||edgeK(x,z)>.05)return null;return(lo+hi)/2+.4};
+  for(let k=0;k<20;k++){const a0=k/20*Math.PI*2+.08;let got=null;
+    for(const D of[730,700,760,670,640,610,580,550,520])for(const da of[0,.05,-.05,.1,-.1,.15,-.15]){if(got)break;const a=a0+da,c=Math.cos(a),sn=Math.sin(a),m=Math.max(Math.abs(c),Math.abs(sn)),q=Math.pow(Math.abs(c)**6+Math.abs(sn)**6,1/6),x=c/q*D,z=sn/q*D;
+      if(out.some(o=>Math.hypot(o.x-x,o.z-z)<190))continue;const y=ok(x,z);if(y!=null)got={x,z,y}}
+    if(!got){for(let g=0;g<3000&&!got;g++){const x=(R()-.5)*(HALF*2-700),z=(R()-.5)*(HALF*2-700);if(Math.hypot(x,z)<450||out.some(o=>Math.hypot(o.x-x,o.z-z)<190))continue;const y=ok(x,z);if(y!=null)got={x,z,y}}}
+    if(!got)continue;
+    // the gate faces the middle of the land, more or less
+    const face=Math.round((Math.atan2(-got.x,-got.z))/(Math.PI/2))*Math.PI/2;
+    out.push({x:got.x,z:got.z,y:got.y,ad:CN_[out.length],en:CNE[out.length],k:out.length,a:face})}
   return out})();
 // ground under and round each castle is levelled (the castle stands on a pad, the land eases into it)
 // the Great Arena near the middle of the land: the last commanders meet there. The ground under it is levelled flat

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261130b';
-import {loadHorses} from './meydan/at.js?v=20261130b';
+import {SES} from './ses.js?v=20261130c';
+import {loadHorses} from './meydan/at.js?v=20261130c';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -11,7 +11,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='55';
+let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='56';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -3385,6 +3385,14 @@ return{h:TL('Füze uçuyor… nereye vurduğunu izle!','The missile is flying…
     hint:()=>{if(build!=='kopru')return{h:TL('Parlayan Köprü düğmesine bas.','Press the glowing Bridge button.'),g:'#gYap [data-k=kopru]'};return{h:TL('Şimdi yeşil halkadaki yıkık köprüye dokun.','Now tap the fallen bridge in the green ring.'),spot:{x:(DBR[0].a.x+DBR[0].b.x)/2,z:(DBR[0].a.z+DBR[0].b.z)/2}}},
     done:()=>!DBR[0].down},
    {t:TL('Hazırsın!','You are ready!'),x:TL('Sağ üstteki Ayarlar’dan yeni maç başlatabilir, Sohbet’ten arkadaşlarına yazabilirsin. Gerçek maçta altın azdır ve her şey biraz zaman alır: önce birkaç kule kur, kalene okçu koy, sonra ordunu topla. Kalen hasar alınca onarmayı unutma. Bol şans!','Use Settings at the top right for a new match and Chat to talk to your friends. In a real match gold is short and everything takes a little time: build a few towers first, put archers on your castle, then gather your army. Repair your castle when it is hit. Good luck!'),info:true,last:true});
+  // a shorter lesson: the long sea and air parts become one page to read; first of all, turn the map so the enemy is straight ahead
+  for(const k of[TL('Tersane ve gemi','Shipyard and warship'),TL('Düşman gemisini batır','Sink the enemy ship'),TL('Denizaltı ve balık adamlar','Submarine and frogmen'),TL('Uçakla bombala','Bomb from the air'),TL('Köprüyü onar','Rebuild the bridge'),TL('Duvar ve Sil','Walls and Erase'),TL('Kale yıkılır, onarılır','Castles crumble and get repaired')]){const i=TS.findIndex(o=>o.t===k);if(i>=0)TS.splice(i,1)}
+  const turned=()=>{const a=scrOf(c1.x,heightAt(c1.x,c1.z)+8,c1.z),b=scrOf(home0.x,heightAt(home0.x,home0.z)+8,home0.z);return !!(a&&b)&&Math.abs(view.yaw-view.tyaw)<.05&&b[1]-a[1]>Math.abs(b[0]-a[0])*1.4};
+  TS.splice(1,0,{t:TL('Düşmanı karşına al','Face the enemy'),x:TL('Önce haritayı çevir: düşman kalesi ekranın ÜSTÜNDE, senin kalen ALTTA olsun. Böylece askerlerin hep ileri, yukarı doğru yürür ve her şeyi rahat görürsün. Sağ üstteki parlayan döndürme düğmelerini kullan.','First turn the map: the enemy castle at the TOP of the screen, yours at the BOTTOM. Then your soldiers always march forward, upwards, and you see everything easily. Use the glowing turn buttons at the top right.'),
+    go:()=>{view.tyaw=0;look((home0.x+c1.x)/2,(home0.z+c1.z)/2-60,290)},
+    hint:()=>turned()?{h:TL('Tamam! Düşman kalesi karşında.','Done! The enemy castle is straight ahead.')}:{h:TL('Parlayan ⟲ ya da ⟳ düğmesine bas. Kırmızı halkadaki düşman kalesi yukarı gelince dur.','Press the glowing ⟲ or ⟳ button. Stop when the enemy castle in the red ring is at the top.'),g:'#rotL,#rotR',spot:{x:c1.x,z:c1.z,red:1},look:[(home0.x+c1.x)/2,(home0.z+c1.z)/2-60,290]},
+    done:turned});
+  TS.splice(TS.length-1,0,{t:TL('Diğer silahlar','More weapons'),x:TL('Yapı bölümünde Tersane kurup Savaş Gemisi ve Denizaltı, Pist kurup Bombardıman Uçağı yaparsın. Füze ve bombalar taş köprüleri yıkar: Köprü düğmesiyle tahta köprü kurarsın. Duvar düğmesiyle sürükleyerek duvar örersin. Kalen vurulunca kalene dokun ve Onar’a bas.','In Build you set up a Shipyard for warships and submarines, and a Runway for bombers. Missiles and bombs bring stone bridges down: the Bridge button makes a timber one. The Wall button builds a wall where you drag. When your castle is hit, tap it and press Repair.'),info:true});
 }
 function tutGlow(sel){if(sel){const e=document.querySelector(sel),g=e&&e.closest('.grp');if(g){const t=g.id==='gDef'?'d':g.id==='gYap'?'y':'a';if(document.body.dataset.tab!==t)document.body.dataset.tab=t}}if(TUT){const b=$('bar'),need=!!sel&&[...document.querySelectorAll(sel)].some(e=>b.contains(e));if(b.classList.contains('thide')===need)b.classList.toggle('thide',!need)}for(const e of document.querySelectorAll('.tglow'))if(!sel||!e.matches(sel))e.classList.remove('tglow');if(sel)for(const e of document.querySelectorAll(sel))e.classList.add('tglow')}
 function tutShow(){const S=TS[tutI],p=$('tutP');if(!S)return;p.hidden=false;

@@ -1,7 +1,7 @@
 /* Büyük Harita — drawing the world: the far land as one light mesh, sharp ground near the player,
    lakes, forests drawn across the whole map (detailed near, simple far), castles, the closing ring. */
 import * as THREE from 'three';
-import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES,ARENA} from './dunya.js?v=20261130b';
+import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES,ARENA} from './dunya.js?v=20261130c';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const S={};
 
@@ -238,13 +238,14 @@ export function makeCastles(){const tex=brickTex(),stoneM=seeThrough(new THREE.M
       if(v===0){const r=new THREE.ConeGeometry(6.6,5.5,4);r.rotateY(Math.PI/4);r.translate(0,17.6,-3);roof.push(col(r,'#ffffff'))}
       else for(const sd of[-1,1]){add(upper,tcyl(1.6,1.6,5,10,ST),sd*4.2,5+kh+2.5,-6.2);const r=new THREE.ConeGeometry(2,3.4,10);r.translate(sd*4.2,5+kh+6.7,-6.2);roof.push(col(r,'#ffffff'))}
       for(const sd of[-1,1])for(const h of[6,10]){const g=new THREE.BoxGeometry(.9,1.6,.2);g.translate(sd*2.4,h,2.05);upper.push(col(g,'#1d1712'))}}
-    {const k1=W(-5.4,-3),k2=W(5.4,-3);segs.push([k1.x,k1.z,k2.x,k2.z,5.4])}
+    // the keep is a square block: three bars that follow its sides, so the yard round it stays wide enough to ride through
+    for(const z of[-6.3,-3,.3]){const k1=W(-3.3,z),k2=W(3.3,z);segs.push([k1.x,k1.z,k2.x,k2.z,1.85])}
     {const fh=v===1?23.5:v===2?22:20.5;const pole=new THREE.CylinderGeometry(.1,.12,6,6);pole.translate(0,fh,-3);upper.push(col(pole,'#4b3624'));const flag=new THREE.BoxGeometry(.05,1.8,3);flag.translate(0,fh+2,-1.5);roof.push(col(flag,'#ffffff'))}
     // a well and a hay stack in the yard, a stable roof along the right wall for the horses
     {const wl=tcyl(1.1,1.2,1,12,ST);wl.translate(-9,.5,-10);lower.push(wl);const wr=new THREE.TorusGeometry(1.15,.12,6,14).rotateX(Math.PI/2);wr.translate(-9,1.02,-10);lower.push(col(wr,CAP));
       for(const sx of[-1,1]){const po=new THREE.BoxGeometry(.18,2.2,.18);po.translate(-9+sx*1.1,1.6,-10);lower.push(col(po,'#5a3f22'))}{const bm=new THREE.BoxGeometry(2.5,.16,.16);bm.translate(-9,2.6,-10);lower.push(col(bm,'#5a3f22'));const rf2=new THREE.ConeGeometry(1.7,.9,4);rf2.rotateY(Math.PI/4);rf2.translate(-9,3.1,-10);roof.push(col(rf2,'#8a5a36'))}
       const hb=new THREE.CylinderGeometry(1.2,1.4,1.6,10);hb.translate(-11.5,.8,1.5);lower.push(col(hb,'#c9a84a'));const ht=new THREE.ConeGeometry(1.25,.7,10);ht.translate(-11.5,1.95,1.5);lower.push(col(ht,'#d8b85a'));
-      segs.push(...[[-9,-10,1.55],[-11.5,1.5,1.7]].map(([x,z,r])=>{const w=W(x,z);return[w.x,w.z,w.x,w.z,r]}))}
+      segs.push(...[[-9,-10,.9]].map(([x,z,r])=>{const w=W(x,z);return[w.x,w.z,w.x,w.z,r]}))}     // the well is solid but small; the hay stack is soft: nothing in the yard can trap a rider
     {const rf=new THREE.BoxGeometry(4,.2,16);rf.rotateZ(.25);rf.translate(L-2.6,4.2,-2);upper.push(col(rf,'#7a5634'));for(const z of[-9.5,-2,5.5]){const pst=new THREE.CylinderGeometry(.12,.12,3.6,5);pst.translate(L-4.4,1.8,z);lower.push(col(pst,'#5a3f22'))}}
     // when a castle falls its stones pile up along the inside of the walls (never across the gate); every heap is solid
     const rub=[],rsegs=[];let rs=C.k*31+7;const R=()=>(rs=(rs*16807)%2147483647)/2147483647;for(let k=0;k<30;k++){const sd=k%4,u=(R()*2-1)*(L-4),dpt=L-2.2-R()*1.6;let x,z;if(sd===0){x=u;z=-dpt}else if(sd===1){x=dpt;z=u}else if(sd===2){x=-dpt;z=u}else{x=u;z=dpt;if(Math.abs(x)<6)continue}
