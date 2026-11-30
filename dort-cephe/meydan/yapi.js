@@ -2,8 +2,8 @@
    hills, camps of tents round a smoking fire, and old rings of standing stones. Where they stand comes from the match seed.
    Every one of them is solid (you walk round, never through) and nothing grows inside them. */
 import * as THREE from 'three';
-import {HALF,height,slope,lakeK,edgeK,rng,CASTLES,ARENA} from './dunya.js?v=20261130d';
-import {S,groundAt,merge,col,tbox,tcyl,seeThrough} from './sahne.js?v=20261130d';
+import {HALF,height,slope,lakeK,edgeK,rng,CASTLES,ARENA} from './dunya.js?v=20261130e';
+import {S,groundAt,merge,col,tbox,tcyl,seeThrough} from './sahne.js?v=20261130e';
 
 const box=(w,h,d,x,y,z,c,ry=0)=>{const g=new THREE.BoxGeometry(w,h,d);if(ry)g.rotateY(ry);g.translate(x,y,z);return col(g,c)};
 const cyl=(r1,r2,h,n,x,y,z,c)=>col(new THREE.CylinderGeometry(r1,r2,h,n).translate(x,y,z),c);

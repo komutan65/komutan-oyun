@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261130d';
-import {loadHorses} from './meydan/at.js?v=20261130d';
+import {SES} from './ses.js?v=20261130e';
+import {loadHorses} from './meydan/at.js?v=20261130e';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -11,7 +11,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='57';
+let TRAIN={piyade:2,atli:3,koc:7,balon:6},POP={piyade:1,atli:1,koc:3,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='58';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -3306,12 +3306,14 @@ let ambAcc=0,lastSim=now(),snapAcc=0,hudAcc=0,lastF=now(),fps=60,slow=0,fast=0,u
 // ---------- the lesson ----------
 // a short guided game: each step is a small job; the button to press glows, the spot to tap is ringed, and the step turns green when done
 const TS=[];let tutI=0,tutDone=0,tutFlags={},tutSpot=null,tutHint='',tutKey='',tutCamT=0,tutMini=false;
+// the camera framed on a spot, whichever way the map has been turned: the spot sits a little above the middle of the screen, open ground ahead
+const camSet=(x,z,d,off)=>{const y=view.tyaw;view.tx=x+Math.sin(y)*off;view.tz=z+Math.cos(y)*off;view.td=d};
 const tutTab=t=>{if(document.body.dataset.tab!==t)document.body.dataset.tab=t};
 function tutFree(k,near,toward){const c=near||castlePos(0),aim=toward||castlePos(1),base=Math.atan2(aim.z-c.z,aim.x-c.x);
   for(const gap of[13,9,6])for(let r=24;r<64;r+=3)for(let a=0;a<6.28;a+=.35){const an=base+(a%2?a:-a)/2,x=snap(c.x+Math.cos(an)*r),z=snap(c.z+Math.sin(an)*r);if(canBuild(ME,x,z,k)&&!ME.towers.some(t=>Math.hypot(t.x-x,t.z-z)<gap)&&Math.hypot(RALLY[0].x-x,RALLY[0].z-z)>16)return{x,z}}return null}
 function tutSteps(){
   const c1=castlePos(1),home0=castlePos(0),foeHere=()=>ME.units.filter(u=>u.from===1&&!u.done&&u.hp>0&&POP[u.type]);
-  const look=(x,z,d)=>{view.tx=x;view.tz=z+d*.22;view.td=d};
+  const look=(x,z,d)=>camSet(x,z,d,d*.22);
   const tower=(k,t,x)=>({t,x,tab:'d',go:()=>look(home0.x+25,home0.z,130),
     hint:()=>{if(build!==k)return{h:TL('Parlayan düğmeye bas.','Press the glowing button.'),g:`#gDef [data-k=${k}],#gYap [data-k=${k}]`};const sp=tutFree(k);return{h:TL('Şimdi yeşil halkaya dokun.','Now tap the green ring.'),spot:sp}},
     done:()=>ME.towers.some(t=>t.type===k)});
@@ -3347,7 +3349,7 @@ function tutSteps(){
    {t:TL('Füze sistemi ve füze','Missile system and missile'),x:TL('Önce kalenin tepesine Füze Sistemi kur, sonra füze at. Füze haritanın her yerine gider; bir düşman birliğine dokunursan peşinden gider. Sadece uçaksavar düşürebilir.','First build a Missile System on your castle, then fire. A missile reaches anywhere; tap an enemy unit and it chases it. Only anti-air stops it.'),tab:'a',
     go:()=>look(c1.x-10,c1.z,140),
     hint:()=>{if(ME.msState!==2){tutTab('y');return{h:TL('Yapı bölümünde parlayan Füze Sistemi düğmesine bas.','In Build, press the glowing Missile System button.'),g:'#bFuzeS'}}tutTab('a');
-      if(tutFlags.fuze){const m=P.flatMap(D=>D.units).find(u=>u.type==='fuze'&&u.from===0&&!u.done);if(m){const y=fuzeY(m);view.tx=m.x;view.tz=m.z-y*.71+140*.1;view.td=140;     // aim the camera at the missile itself, high in the air, not at the ground under it
+      if(tutFlags.fuze){const m=P.flatMap(D=>D.units).find(u=>u.type==='fuze'&&u.from===0&&!u.done);if(m){const y=fuzeY(m);camSet(m.x,m.z,140,-y*.71+140*.1);     // aim the camera at the missile itself, high in the air, not at the ground under it
 return{h:TL('Füze uçuyor… nereye vurduğunu izle!','The missile is flying… watch where it hits!')}}
         if(!tutFlags.fuzeEnd)tutFlags.fuzeEnd=now();return{h:TL('Bum! Füze tam hedefe indi.','Boom! Right on target.')}}
       if(aim!=='fuze')return{h:TL('Parlayan Füze düğmesine bas.','Press the glowing Missile button.'),g:'#gAtk [data-k=fuze]'};const t=P[1].towers[0];return{h:TL('Şimdi yeşil halkadaki düşman kulesine dokun.','Now tap the enemy tower in the green ring.'),spot:t?{x:t.x,z:t.z}:c1}},
@@ -3367,13 +3369,13 @@ return{h:TL('Füze uçuyor… nereye vurduğunu izle!','The missile is flying…
       const sub=P.flatMap(D=>D.units).find(u=>u.type==='denizalti'&&u.from===0&&!u.done);
       if(!sub){if(ME.yard)return{h:TL('Denizaltı yapılıyor…','The submarine is being built…')};return{h:TL('Parlayan Denizaltı düğmesine bas.','Press the glowing Submarine button.'),g:'#gAtk [data-k=denizalti]'}}
       if(sub.hold&&ME.units.includes(sub)){if(SEL.includes(sub.id))return{h:TL('Şimdi kırmızı halkadaki düşman kalesine dokun.','Now tap the enemy castle in the red ring.'),spot:{x:c1.x,z:c1.z,red:1},look:[c1.x-30,c1.z,170]};return{h:TL('Yeşil halkadaki denizaltına dokun.','Tap your submarine in the green ring.'),spot:{x:sub.x,z:sub.z}}}
-      view.tx=sub.x;view.tz=sub.z+120*.22;view.td=120;return{h:TL('Denizaltı kıyıya gidiyor, izle…','The submarine is heading for the shore, watch…')}},
+      camSet(sub.x,sub.z,120,120*.22);return{h:TL('Denizaltı kıyıya gidiyor, izle…','The submarine is heading for the shore, watch…')}},
     done:()=>!!tutFlags.frogT&&now()-tutFlags.frogT>2500},
    {t:TL('Uçakla bombala','Bomb from the air'),x:TL('Uçak düşman üssünün üstünden seçtiğin hatta geçer ve bombalar, sonra geri döner. Üssün üstünde 1’den 6’ya kadar hat vardır.','A bomber flies over the enemy base along the run you pick, bombs it and comes home. There are runs 1 to 6 across the base.'),
     go:()=>RWY[0]&&look(RWY[0].c.x,RWY[0].c.z,130),
     hint:()=>{if(ME.hg||P.some(D=>D.units.some(u=>u.type==='ucak'&&u.from===0&&u.ph!=='park')))return TS[tutI].hint2();if(ME.rwState!==2){tutTab('y');return{h:TL('Yapı bölümünde parlayan Pist düğmesine bas.','In Build, press the glowing Runway button.'),g:'#bPist'}}tutTab('a');
       if(laneTo==null)return{h:TL('Saldırı bölümünde parlayan Bombardıman düğmesine bas.','In Attack, press the glowing Bomber button.'),g:'#gAtk [data-k=ucak]'};return{h:TL('Kırmızı noktalar bombaların düşeceği yer. İstersen sürükle ya da çevir, sonra Gönder.','The red dots are where the bombs fall. Drag or turn it if you like, then press Send.'),g:'#laneGo'}},
-    hint2:()=>{const u=P.flatMap(D=>D.units).find(u=>u.type==='ucak'&&u.from===0&&!u.done&&u.ph!=='park');if(u&&u.nb>0)tutFlags.bombed=1;if(u&&u.ph!=='home'&&u.ph!=='land'&&!tutFlags.bombDone){view.tx=u.x;view.tz=u.z-(u.alt||28)*.71+130*.1;view.td=130}if(tutFlags.bombed&&(!u||u.ph==='home'||u.ph==='land')&&!tutFlags.bombDone)tutFlags.bombDone=now();
+    hint2:()=>{const u=P.flatMap(D=>D.units).find(u=>u.type==='ucak'&&u.from===0&&!u.done&&u.ph!=='park');if(u&&u.nb>0)tutFlags.bombed=1;if(u&&u.ph!=='home'&&u.ph!=='land'&&!tutFlags.bombDone){camSet(u.x,u.z,130,-(u.alt||28)*.71+130*.1)}if(tutFlags.bombed&&(!u||u.ph==='home'||u.ph==='land')&&!tutFlags.bombDone)tutFlags.bombDone=now();
       return tutFlags.bombDone?{h:TL('Bombalar düştü! Uçak eve dönüyor.','Bombs away! The plane is heading home.')}:{h:TL('Uçak havalandı, bombalarını izle…','The plane is up, watch the bombs fall…')}},
     done:()=>!!tutFlags.bombDone&&now()-tutFlags.bombDone>1200},
    {t:TL('Kale yıkılır, onarılır','Castles crumble and get repaired'),x:TL('Kalen vurulduğu yerden yıkılır: köşe kuleleri, surlar ve ana kule ayrı ayrı çöker, üstündeki okçu düşer. Kalenin canı biterse oyun biter! Kalene dokunup Onar’a basarsan işçiler yıkılanı yeniden örer.','Your castle crumbles where it is hit: corner towers, walls and the keep fall separately, and an archer on top falls with them. If the castle runs out of health you are out! Tap it and press Repair: workers rebuild what fell.'),tab:'d',
@@ -3406,7 +3408,7 @@ function tutTick(dt){
   let h={};try{h=S.hint()||{}}catch(e){}tutSpot=h.spot||null;
   // the spot to tap must be on screen: bring the camera to it when it is not
   if(tutSpot){const key=Math.round(tutSpot.x/25)+','+Math.round(tutSpot.z/25)+':'+tutI;if(key!==tutKey&&now()-tutCamT>2500){tutKey=key;tutCamT=now();vp.set(tutSpot.x,heightAt(tutSpot.x,tutSpot.z),tutSpot.z).project(camera);
-    if(Math.abs(vp.x)>.6||vp.y>.7||vp.y<-.3||vp.z>1||view.td>170||view.td<60){const d=h.look?h.look[2]:clamp(view.td,95,130);view.tx=h.look?h.look[0]:tutSpot.x;view.tz=(h.look?h.look[1]:tutSpot.z)+d*.22;view.td=d}}}tutGlow(h.g||null);if((h.h||'')!==tutHint){tutHint=h.h||'';tutShow()}}
+    if(Math.abs(vp.x)>.6||vp.y>.7||vp.y<-.3||vp.z>1||view.td>170||view.td<60){const d=h.look?h.look[2]:clamp(view.td,95,130);camSet(h.look?h.look[0]:tutSpot.x,h.look?h.look[1]:tutSpot.z,d,d*.22)}}}tutGlow(h.g||null);if((h.h||'')!==tutHint){tutHint=h.h||'';tutShow()}}
 function mkTut(){
   tutSteps();$('tutB').onclick=()=>tutGo(tutI-1);$('tutM').onclick=()=>{tutMini=!tutMini;tutShow()};
   document.body.classList.add('tut');

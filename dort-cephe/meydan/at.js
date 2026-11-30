@@ -24,7 +24,10 @@ export async function loadHorses(scene,CAP,V){
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('color',colA);g.setAttribute('aKeep',keepA);g.computeVertexNormals();g.computeBoundingSphere();
       g.setAttribute('aBl',new THREE.InstancedBufferAttribute(new Float32Array(CAP),1));g.setAttribute('aRid',new THREE.InstancedBufferAttribute(new Float32Array(CAP),1));
       const m=new THREE.InstancedMesh(g,mat,CAP);m.customDepthMaterial=dm;m.castShadow=true;m.frustumCulled=false;m.count=0;m.visible=false;m.setColorAt(0,new THREE.Color('#fff'));m.userData.n=0;scene.add(m);ms.push(m)}
-    ms.forEach((m,i)=>{const nx=ms[LOOP[k]?(i+1)%n:Math.min(n-1,i+1)].geometry;m.geometry.setAttribute('p2',nx.attributes.position);m.geometry.setAttribute('n2',nx.attributes.normal)});
+    // some looping clips end in a run of frames that only repeat the first pose (the walk: half its frames stand still): those are dropped,
+    // so the legs never stop for half a stride while the horse keeps moving
+    if(LOOP[k]){const P0=ms[0].geometry.attributes.position.array,same=m=>{const P=m.geometry.attributes.position.array;for(let i=0;i<P.length;i+=97)if(Math.abs(P[i]-P0[i])>1e-4)return false;return true};while(ms.length>2&&same(ms[ms.length-1])){const m=ms.pop();scene.remove(m)}}
+    const n2=ms.length;ms.forEach((m,i)=>{const nx=ms[LOOP[k]?(i+1)%n2:Math.min(n2-1,i+1)].geometry;m.geometry.setAttribute('p2',nx.attributes.position);m.geometry.setAttribute('n2',nx.attributes.normal)});
     clips[k]=ms}
   // ph: 0..1 through the clip. Returns the saddle [height, forward, pitch] at that moment, for the rider
   const S3=[0,0,0];
