@@ -2,8 +2,8 @@
    tiers of seats climbing behind it, four great gates with towers, banners of every colour on the rim and braziers by the gates.
    The last commanders meet here; the closing ring ends round it. Every wall and tier is solid; the gates are the way in. */
 import * as THREE from 'three';
-import {ARENA} from './dunya.js?v=20261130c';
-import {S,merge,col,tbox,tcyl,brickTex,seeThrough} from './sahne.js?v=20261130c';
+import {ARENA} from './dunya.js?v=20261130d';
+import {S,merge,col,tbox,tcyl,brickTex,seeThrough} from './sahne.js?v=20261130d';
 
 const GATES=[0,Math.PI/2,Math.PI,Math.PI*1.5],GW=5.2;     // half width of each gateway (m)
 const inGate=(a,r)=>GATES.some(g=>{let d=Math.abs(((a-g)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);return d*r<GW});
@@ -42,6 +42,10 @@ export function makeArena(){const A=ARENA,Y=A.y,segs=[],stone=[],seat=[],deco=[]
     const fl=new THREE.BoxGeometry(.06,1.8,2.4);fl.translate(0,0,1.2);fl.rotateY(-am+Math.PI/2);fl.translate(p.x,Y+h+3.4,p.z);deco.push(col(fl,BC[i%BC.length]))}
   // braziers by each gateway, inside: stone bowls with a glowing heart
   for(const g of GATES)for(const sd of[-1,1]){const a=g+sd*(GW+1.4)/(A.r-2),p=W(A.r-2.2,a);const b=tcyl(.7,.4,1.6,10,'#8a8278');b.translate(p.x,Y+.8,p.z);stone.push(b);const gl=new THREE.SphereGeometry(.55,10,8);gl.scale(1,.6,1);gl.translate(p.x,Y+1.75,p.z);glow.push(col(gl,'#ffb347'));segs.push([p.x,p.z,p.x,p.z,.8])}
+  // the Duel Stone in the middle: a dark standing stone ringed with gold, where the last commanders call each other out
+  {const p={x:A.x,z:A.z};const ob=new THREE.CylinderGeometry(.7,1.2,5.5,6);ob.translate(p.x,Y+2.75,p.z);stone.push(col(ob,'#6b6458'));const cap=new THREE.OctahedronGeometry(.8,0);cap.scale(1,1.4,1);cap.translate(p.x,Y+6.3,p.z);glow.push(col(cap,'#ffd36a'));
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,q=new THREE.BoxGeometry(.5,.3,1.6);q.rotateY(-a);q.translate(p.x+Math.cos(a)*3.2,Y+.15,p.z+Math.sin(a)*3.2);stone.push(col(q,'#8a7a5a'))}segs.push([p.x,p.z,p.x,p.z,1.3]);
+    const r=new THREE.Mesh(new THREE.RingGeometry(5.6,6.4,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#ffd36a',transparent:true,opacity:.55,depthWrite:false}));r.position.set(p.x,Y+.12,p.z);S.scene.add(r);A.ringM=r}
   const sm=seeThrough(new THREE.MeshLambertMaterial({map:brickTex(),vertexColors:true}),'arena');
   const add=(list,mat)=>{if(!list.length)return;const m=new THREE.Mesh(merge(list,true),mat);m.castShadow=m.receiveShadow=true;S.scene.add(m);return m};
   add(stone,sm);add(seat,new THREE.MeshLambertMaterial({vertexColors:true}));add(deco,new THREE.MeshLambertMaterial({vertexColors:true}));

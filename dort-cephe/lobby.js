@@ -1,4 +1,6 @@
 "use strict";
+// the sound is woken by the very tap that starts the game (phones allow sound only after a touch): the game then plays from its first second
+addEventListener('pointerdown',()=>{try{if(window.__AC||window.__ACdone)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=new AC();const b=c.createBuffer(1,1,22050),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);c.resume().catch(()=>{});window.__AC=c;window.__ACdone=1}catch(e){}},true);
 /* Matchmaking: open the link, press OYNA. No account needed. */
 (function(){
 const SB_URL='https://nddrlxchgftfkatvjars.supabase.co',SB_KEY='sb_publishable_UPrbICwh6Zm6bAGalUPPUw_oo9asXec';
@@ -75,7 +77,7 @@ async function enter(m){
   onlineAt(m.tutorial?'egitim':'oyun');
   window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261130c')}else{await import('./oyun.js?v=20261130c');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261130d')}else{await import('./oyun.js?v=20261130d');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){

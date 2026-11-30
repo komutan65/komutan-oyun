@@ -1,7 +1,7 @@
 /* Büyük Harita — drawing the world: the far land as one light mesh, sharp ground near the player,
    lakes, forests drawn across the whole map (detailed near, simple far), castles, the closing ring. */
 import * as THREE from 'three';
-import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES,ARENA} from './dunya.js?v=20261130c';
+import {HALF,height,groundCol,NODE,nodeAt,NC,CASTLES,ARENA} from './dunya.js?v=20261130d';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const S={};
 
