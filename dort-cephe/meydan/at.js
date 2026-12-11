@@ -12,14 +12,15 @@ export async function loadHorses(scene,CAP,V){
   // the model has no eyes: two small dark glossy ones are added, carried in every frame by three points of the head
   // (each side of the brow and the tip of the nose), so they turn and nod with it
   const EYE=new THREE.IcosahedronGeometry(1,1).toNonIndexed().attributes.position.array,EN=EYE.length/3,AL=724,AR=1654,AN=264,eyeOk=nv>AR&&nv>AL;
-  const NE=eyeOk?EN*2:0,nv2=nv+NE;
+  const HL=new THREE.IcosahedronGeometry(1,0).toNonIndexed().attributes.position.array,HN=HL.length/3,NE=eyeOk?(EN+HN)*2:0,nv2=nv+NE;
   const C2=new Float32Array(nv2*3),K2=new Float32Array(nv2);for(let i=0;i<nv*3;i++)C2[i]=Math.pow(C8[i]/255,2.2);for(let i=0;i<nv;i++)K2[i]=K8[i];
-  for(let i=nv;i<nv2;i++){C2[i*3]=.012;C2[i*3+1]=.01;C2[i*3+2]=.01;K2[i]=1}
+  for(let i=nv;i<nv2;i++){const hl=((i-nv)%(EN+HN))>=EN;C2[i*3]=hl?.9:.02;C2[i*3+1]=hl?.9:.012;C2[i*3+2]=hl?.92:.008;K2[i]=1}     // a dark brown eye with a glint of light in it
   const withEyes=P=>{if(!eyeOk)return P;const Q=new Float32Array(nv2*3);Q.set(P);const g=i=>[P[i*3],P[i*3+1],P[i*3+2]],L=g(AL),R=g(AR),N=g(AN);
     const c=[(L[0]+R[0])/2,(L[1]+R[1])/2,(L[2]+R[2])/2],sx=[L[0]-R[0],L[1]-R[1],L[2]-R[2]],hw=Math.hypot(...sx)/2;sx[0]/=2*hw;sx[1]/=2*hw;sx[2]/=2*hw;
     let f=[N[0]-c[0],N[1]-c[1],N[2]-c[2]];const d=f[0]*sx[0]+f[1]*sx[1]+f[2]*sx[2];f=[f[0]-sx[0]*d,f[1]-sx[1]*d,f[2]-sx[2]*d];const fl=Math.hypot(...f)||1;f=f.map(v=>v/fl);
     const up=[sx[1]*f[2]-sx[2]*f[1],sx[2]*f[0]-sx[0]*f[2],sx[0]*f[1]-sx[1]*f[0]],sg=up[1]<0?-1:1;
-    let o=nv*3;for(const side of[1,-1]){const e=[0,1,2].map(k=>c[k]+sx[k]*side*hw*.86+f[k]*.15+up[k]*sg*-.22);for(let j=0;j<EN;j++){Q[o++]=e[0]+EYE[j*3]*.055;Q[o++]=e[1]+EYE[j*3+1]*.06;Q[o++]=e[2]+EYE[j*3+2]*.065}}
+    let o=nv*3;for(const side of[1,-1]){const e=[0,1,2].map(k=>c[k]+sx[k]*side*hw*.86+f[k]*.15+up[k]*sg*-.22);const ax=[0,1,2].map(k=>sx[k]*side),fw=f,uu=up.map(v=>v*sg),put=(arr,n,cx,r0,r1,r2)=>{for(let j=0;j<n;j++){const a=arr[j*3]*r0,b=arr[j*3+1]*r1,c2=arr[j*3+2]*r2;for(let k=0;k<3;k++)Q[o+k]=cx[k]+ax[k]*a*.6+uu[k]*b+fw[k]*c2;o+=3}};
+      put(EYE,EN,e,.06,.045,.07);put(HL,HN,[0,1,2].map(k=>e[k]+ax[k]*.04+uu[k]*.018+fw[k]*.025),.016,.016,.016)}
     return Q};
   const colA=new THREE.BufferAttribute(C2,3),keepA=new THREE.BufferAttribute(K2,1);
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0,flatShading:false});
