@@ -13,7 +13,7 @@ let id=AUTO&&typeof AUTO.id==='string'?AUTO.id:Math.random().toString(36).slice(
 const Q=new URLSearchParams(location.search),invite=Q.get('oda');
 let duel=Q.get('m')==='2',big=Q.get('m')==='big';try{if(!Q.get('m')&&localStorage.getItem('cephe_mod')==='big'){big=true;localStorage.removeItem('cephe_mod')}}catch(e){}
 // the Big Map is set aside for a later game: it opens only from its own link (?m=big); the Dört Cephe menu shows just the castle war
-if(!big&&$('m20'))$('m20').remove();else if(big&&$('mcK'))$('mcK').remove();
+if(!big&&$('m20'))$('m20').remove();else if(big&&$('mcK'))$('mcK').style.display='none';
 let ch=null,joinedAt=0,timer=null,started=false,code=null,host=false,lookT=0;
 try{$('lName').value=localStorage.getItem('cephe_name')||''}catch(e){}
 // the name stays as the player wrote it: saved as soon as it is typed (and kept in a cookie too, should storage be cleared)
