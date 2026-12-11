@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261211b';
-import {loadHorses} from './meydan/at.js?v=20261211b';
+import {SES} from './ses.js?v=20261211c';
+import {loadHorses} from './meydan/at.js?v=20261211c';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -11,7 +11,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='61';
+let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='62';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -2215,8 +2215,8 @@ const PARTS={
     return A})(),
   // a proper hot-air balloon: a teardrop envelope sewn from gores in the team colour and cream, load lines down to a wicker basket,
   // a burner with its flame, and the bomber: dark leather coat and flying cap, goggles, one hand on the rim, a bomb in the other
-  balon:(()=>{const prof=[[.35,-.7],[1.1,-.35],[2.2,.6],[3.15,2.1],[3.6,3.8],[3.55,5.3],[3,6.6],[2,7.6],[.9,8.15],[0,8.3]].map(([r,y])=>new THREE.Vector2(r,y)),G=[],seg=(a,b,r,c)=>{const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=d.length(),g=new THREE.CylinderGeometry(r,r,L,4);g.translate(0,L/2,0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(a[0],a[1],a[2]);return[g,c]};
-    for(let k=0;k<12;k++)G.push([new THREE.LatheGeometry(prof,5,k*Math.PI/6,Math.PI/6),k%2?'#efe3c2':null]);G.push([new THREE.TorusGeometry(3.57,.09,6,36).rotateX(1.57).translate(0,3.8,0),'#c9a443'],[new THREE.CylinderGeometry(.42,.8,.75,16,1,true).translate(0,-.48,0),'#7a2a20']);
+  balon:(()=>{const prof=new THREE.SplineCurve([[.35,-.7],[1.1,-.35],[2.2,.6],[3.15,2.1],[3.6,3.8],[3.55,5.3],[3,6.6],[2,7.6],[.9,8.15],[0,8.3]].map(([r,y])=>new THREE.Vector2(r,y))).getPoints(26),G=[],seg=(a,b,r,c)=>{const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=d.length(),g=new THREE.CylinderGeometry(r,r,L,4);g.translate(0,L/2,0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(a[0],a[1],a[2]);return[g,c]};
+    for(let k=0;k<12;k++)G.push([new THREE.LatheGeometry(prof,6,k*Math.PI/6,Math.PI/6),k%2?'#efe3c2':null]);for(let k=0;k<12;k++){const a=k*Math.PI/6;G.push([new THREE.LatheGeometry(prof.map(v=>new THREE.Vector2(v.x+.03,v.y)),1,a-.012,.024),'#8a6a3a'])}     // the seams between the goresG.push([new THREE.TorusGeometry(3.57,.09,6,36).rotateX(1.57).translate(0,3.8,0),'#c9a443'],[new THREE.CylinderGeometry(.42,.8,.75,16,1,true).translate(0,-.48,0),'#7a2a20']);
     const WK='#8a6239',WD='#5a3f22',COAT='#262321',CAP='#3a2a1c';
     return[...G,[new THREE.TorusGeometry(.42,.07,6,16).rotateX(1.57).translate(0,-.68,0),'#3b2614'],
       ...[[-1,-1],[1,-1],[-1,1],[1,1]].flatMap(([x,z])=>[seg([x*.36,-.68,z*.36],[x*1.02,-2.82,z*1.02],.025,'#2a1d10'),seg([x*.36,-.68,z*.36],[x*1.72,1.1,z*1.72],.02,'#2a1d10')]),
@@ -2224,7 +2224,7 @@ const PARTS={
       // an open wicker basket, waist-high, so the balloonist stands in it in plain view
       ...[-1,1].flatMap(sd=>[[bx(.1,.85,2.1,sd*1.02,-3.3,0),WK],[bx(2.1,.85,.1,0,-3.3,sd*1.02),WK],[bx(.16,.14,2.24,sd*1.02,-2.86,0),WD],[bx(2.24,.14,.16,0,-2.86,sd*1.02),WD]]),[bx(2.1,.1,2.1,0,-3.74,0),WD],
       ...[-1,1].flatMap(sx=>[-1,1].map(sz=>[bx(.12,.95,.12,sx*1.02,-3.3,sz*1.02),WD])),
-      [new THREE.CapsuleGeometry(.26,.5,3,8).translate(0,-4.35,0),'#1c1c1e'],[bx(.5,.05,.5,0,-4.85,0),'#3a3f45'],[cy(.03,.03,.5,0,-3.95,0,4),'#2a1d10'],
+      [sq(.34,0,-4.16,0,14,10),'#232427'],[cyl(.35,.35,.09,0,-4.16,0,14),'#5b4a32'],[cyl(.1,.12,.14,0,-3.83,0,8),'#3a3f45'],[cy(.02,.02,.22,0,-3.66,0,4),'#c9a443'],     // one bomb hangs ready under the basket
       ...[[-1.14,.5],[1.14,.5],[-1.14,-.5],[1.14,-.5],[0,-1.14]].map(([x,z])=>[new THREE.SphereGeometry(.19,8,6).scale(1,1.35,1).translate(x,-3.35,z),'#b8956a'])]})(),
   dalgic:[...figure({pants:'#16191d',shirt:'#16191d',boot:'#16191d',hips:'#16191d',belt:'#3a3f45',armsFixed:true,face:false}),
     ...[-1,1].map(sd=>[new THREE.BoxGeometry(.42,.05,1).translate(sd*.22,.04,.36),'#e8c23a',LEG([sd*.22,1.22,0],.7,sd<0?0:3.14)]),
@@ -2251,15 +2251,16 @@ const PARTS={
       [H.top,G],[H.boot,'#7a2a22'],[H.deck,'#646a70'],[rail(-1),Gl],[rail(1),Gl],
       [new THREE.CylinderGeometry(1.9,2.25,1.9,4,1).rotateY(Math.PI/4).scale(.8,1,1.24).translate(0,1.95,-1.6),Gl],[new THREE.CylinderGeometry(1.55,1.85,1.2,4,1).rotateY(Math.PI/4).scale(.8,1,.85).translate(0,3.5,-.9),W],
       ...[-1,1].flatMap(sd=>[...Array(9)].map((_,i)=>{const z=-7+i*1.6;return[new THREE.CylinderGeometry(.11,.11,.05,8).rotateZ(Math.PI/2).translate(sd*(H.W(z)+.01),H.DY(z)-.35,z),'#1a1f24']})),     // portholes
-      [cy(.04,.04,2.4,0,9.2,-1.6,4),'#59626c'],[new THREE.CylinderGeometry(.55,.55,.08,14).rotateX(1.2).translate(0,8.2,-2.35),W],[bx(.16,.5,.16,0,7.9,-2.2),'#59626c'],     // radar dish
+      [cy(.04,.04,2.4,0,9.2,-1.6,4),'#59626c'],[new THREE.CylinderGeometry(.55,.55,.08,14).rotateX(1.2).translate(0,8.2,-2.35),W],[bx(.16,.5,.16,0,7.9,-2.2),'#59626c'],[bx(.12,.12,.7,0,7.75,-1.9),'#59626c'],     // radar dish
 [bx(2.62,.32,2.82,0,3.55,-.9),'#1c2328'],[bx(3.1,.14,1.2,0,4.18,-.2),Gl],[bx(2.9,.12,3.1,0,4.15,-.9),Gd],
       [cy(.07,.09,5,0,6.4,-1.6,6),'#59626c'],[bx(2.4,.09,.09,0,7.6,-1.6),'#59626c'],[bx(1.1,.09,.09,0,8.4,-1.6),'#59626c'],[bx(.04,.7,1.2,0,8.6,-2.2),null],
-      [new THREE.CylinderGeometry(.7,.85,2.6,12).rotateX(-.12).translate(0,3.6,-4.4),Gl],[new THREE.CylinderGeometry(.72,.72,.38,12).rotateX(-.12).translate(0,4.85,-4.55),'#16191c'],[bx(1.6,.08,.25,0,4.1,-4.3),null],
-      ...[-1,1].map(sd=>[new THREE.CapsuleGeometry(.35,1.6,3,8).rotateX(Math.PI/2).translate(sd*1.85,1.55,-3.9),'#e8e4da']),
-      [bx(.6,.4,.5,1.4,1.2,-8.8),Gd],[bx(.6,.4,.5,-1.4,1.2,-8.8),Gd],[cy(.05,.05,1.6,1.25,1.9,-9.1,5),'#59626c'],[bx(.04,.6,.9,1.25,2.4,-9.55),null],
+      [new THREE.CylinderGeometry(.7,.95,3.95,12).rotateX(-.12).translate(0,2.95,-4.35),Gl],[new THREE.CylinderGeometry(.72,.72,.38,12).rotateX(-.12).translate(0,4.85,-4.55),'#16191c'],[cyl(1.1,1.2,.35,0,1.17,-4.3,12),Gd],[bx(1.6,.08,.25,0,4.1,-4.3),null],
+      ...[-1,1].flatMap(sd=>[[new THREE.CapsuleGeometry(.35,1.6,3,8).rotateX(Math.PI/2).translate(sd*1.45,1.55,-4.3),'#e8e4da'],[bx(.5,.22,.22,sd*1.45,1.13,-3.75),Gd],[bx(.5,.22,.22,sd*1.45,1.13,-4.85),Gd],
+        [cyl(.05,.05,1.5,sd*1.88,1.75,-3.65,5),'#59626c'],[cyl(.05,.05,1.5,sd*1.88,1.75,-4.95,5),'#59626c'],[bx(.5,.06,.06,sd*1.65,2.48,-3.65),'#59626c'],[bx(.5,.06,.06,sd*1.65,2.48,-4.95),'#59626c']]),     // lifeboats on chocks under their davits
+      [bx(.6,.4,.5,1.4,1.2,-8.8),Gd],[bx(.6,.4,.5,-1.4,1.2,-8.8),Gd],[cy(.05,.05,1.9,1.25,1.95,-9.15,5),'#59626c'],[bx(.04,.45,.7,1.25,2.65,-9.52),null],
       ...tur(4.6,T1,1),...tur(-6.6,T2,-1),
       ...[-1,1].flatMap(sd=>[[new THREE.BoxGeometry(.04,.36,.22).rotateY(sd*-.25).translate(sd*1.72,.5,6.3),W],[new THREE.BoxGeometry(.04,.36,.22).rotateY(sd*-.25).translate(sd*1.64,.5,6.65),W],[new THREE.BoxGeometry(.04,.36,.12).rotateY(sd*-.3).translate(sd*1.55,.5,6.95),W],[new THREE.BoxGeometry(.08,.5,.4).rotateY(sd*-.45).translate(sd*1.05,.55,9),'#1c1f22']]),      // hull number and anchors
-      [bx(.3,.25,.3,-.5,1.55,8.4),'#1c1f22'],[bx(.3,.25,.3,.5,1.55,8.4),'#1c1f22'],[cy(.12,.12,.5,0,1.5,9.4,8),'#1c1f22'],      // bollards and jack staff
+      [bx(.3,.25,.3,-.5,1.47,8.4),'#1c1f22'],[bx(.3,.25,.3,.5,1.47,8.4),'#1c1f22'],[cy(.12,.12,.5,0,1.62,9.4,8),'#1c1f22'],      // bollards and jack staff
       ...[-1,1].map(sd=>[new THREE.BoxGeometry(.9,.75,1.7).rotateX(-.35).translate(sd*1.25,1.55,1.2),Gd]),...[-1,1].flatMap(sd=>[-.22,.22].map(o=>[bx(.24,.24,.06,sd*1.25+o,1.85,2.05),'#1c1f22'])),      // missile boxes
       [cy(.55,.6,.6,0,4.6,-.9,10),Gl],[new THREE.SphereGeometry(.55,10,6,0,6.3,0,1.6).translate(0,4.9,-.9),W],     // gun director
       [cy(.32,.36,.4,.85,4.4,-2.05),Gl],[new THREE.SphereGeometry(.32,10,8).scale(1,1.3,1).translate(.85,4.85,-2.05),W],[new THREE.CylinderGeometry(.05,.05,.6,6).rotateX(Math.PI/2).translate(.85,4.6,-1.65),'#1c1f22'],     // close-in gun on the bridge roof
@@ -2328,7 +2329,7 @@ async function nicerProps(){try{const[pi,br]=await Promise.all(['t_pine','t_broa
   const set=(k,g)=>{const ms=PROPM[k];if(!ms)return;ms[ms.length-1].geometry=g;ms[ms.length-1].material=M;for(let i=0;i<ms.length-1;i++)ms[i].visible=false;if(FALLM[k])FALLM[k].forEach((f,i)=>{f.geometry=ms[i].geometry;f.material=ms[i].material;f.visible=i===ms.length-1&&f.count>0})};
   set('pine',pi);set('pine2',pi);set('broad',br)}catch(e){console.warn('props',e)}}
 async function loadChr(key){try{
-  const r=await fetch('model/'+key+'.bin?v='+VER);if(!r.ok)return;const buf=await r.arrayBuffer(),dv=new DataView(buf),jl=dv.getUint32(0,true),pad=a=>a+((4-a%4)%4);
+  const r=await fetch('model/'+(key==='binici'?'binici_m':key)+'.bin?v='+VER);if(!r.ok)return;const buf=await r.arrayBuffer(),dv=new DataView(buf),jl=dv.getUint32(0,true),pad=a=>a+((4-a%4)%4);
   const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+pad(jl);const nv=h.nv;
   const IA=h.big?new Uint32Array(buf,o,h.ni):new Uint16Array(buf,o,h.ni);o+=pad(IA.byteLength);const UV=new Float32Array(buf,o,nv*2);o+=UV.byteLength;const TM=new Uint8Array(buf,o,nv);o+=pad(nv);
   let CL=null;if(h.hasCol){CL=new Uint8Array(buf,o,nv*3);o+=pad(nv*3)}
@@ -2511,7 +2512,7 @@ function drawUnits(rdt){decalTick();
     if(pitch){qr.setFromAxisAngle(XA,pitch);qt.multiply(qr)}
     if(curRoll){qr.setFromAxisAngle(ZA,curRoll);qt.multiply(qr);curRoll=0}
     if(curSY!==1)vs.set(1,curSY,1);mx.compose(vp,qt,vs);vs.set(1,1,1);
-    if(type==='balon'&&chrOn&&CHR.balonci){mt.compose(vt.set(0,-3.69,.15),qr.setFromAxisAngle(UP,Math.sin(now()/1400+curId)*.6),vs.set(1,1,1));mo.copy(mx).multiply(mt);const th=BTHROW.get(curId);if(th&&now()-th<900)chrPush('balonci','atk',(now()-th)/900,mo,from);else chrPush('balonci','idle',now()/3000+curId*.3,mo,from)}     // the balloonist stands empty-handed and heaves each bomb over the side     // a knight stands in the basket
+    if(type==='balon'&&chrOn&&CHR.balonci){mt.compose(vt.set(0,-3.69,.15),qr.setFromAxisAngle(UP,Math.sin(now()/2300+curId)*.45+Math.sin(now()/870+curId*2)*.08),vs.set(1,1,1));mo.copy(mx).multiply(mt);const th=BTHROW.get(curId);if(th&&now()-th<900)chrPush('balonci','atk',(now()-th)/900,mo,from);else chrPush('balonci','idle',now()/3000+curId*.3,mo,from)}     // the balloonist stands empty-handed and heaves each bomb over the side     // a knight stands in the basket
     const arm=-1.15-.35*f;
     for(const m of IM[type]){
       const sw=m.userData.swing;
@@ -2953,13 +2954,15 @@ function crater(x,z,r,remote){
 // ---------- close-up: the player takes the controls of one tank, horse, balloon or warship ----------
 // the stick moves it the way the camera looks, a drag anywhere else turns the camera, the big button fires where the crosshair points
 const DRIVE={
-  koc:{sp:8,turn:1.7,cam:16,h:5.5,cd:1.9,rng:115,min:9,ic:'💥',lb:TL('Ateş','Fire')},
-  atli:{sp:15,turn:3.2,cam:11,h:4,cd:.8,rng:0,ic:'⚔️',lb:TL('Vur','Strike')},
-  balon:{sp:9,turn:1.8,cam:24,h:10,cd:2,rng:0,ic:'💣',lb:TL('Bomba','Bomb')},
-  gemi:{sp:9,turn:.75,cam:34,h:9,cd:2.4,rng:125,min:16,ic:'💥',lb:TL('Ateş','Fire')}};
+  koc:{sp:8,turn:1.7,cam:16,h:5.5,cd:1.9,rng:115,min:9,ur:2.6,ic:'💥',lb:TL('Ateş','Fire')},
+  atli:{sp:15,turn:3.2,cam:11,h:4,cd:.8,rng:0,ur:1.3,ic:'⚔️',lb:TL('Vur','Strike')},
+  piyade:{sp:7.5,turn:7,cam:7.5,h:2.9,cd:.65,rng:0,ur:.55,ic:'⚔️',lb:TL('Vur','Strike')},
+  balon:{sp:10,turn:1.8,cam:24,h:10,cd:1.6,rng:0,ur:0,ic:'💣',lb:TL('Bomba','Bomb')},
+  gemi:{sp:12,turn:1,cam:34,h:9,cd:2.4,rng:125,min:16,ur:0,ic:'💥',lb:TL('Ateş','Fire')}};
+const MELEE=t=>t==='atli'||t==='piyade';
 // what one hit does: radius, damage to soldiers, to towers, to a castle
-const SHOT={koc:{r:4.5,u:70,t:110,c:40},gemi:{r:4.8,u:55,t:80,c:30},balon:{r:3.8,u:60,t:85,c:30},atli:{r:2.6,u:28,t:0,c:0}};
-let DRV=null,drvJoy=null,drvLook=null,drvUI=null;
+const SHOT={koc:{r:4.5,u:70,t:110,c:40},gemi:{r:4.8,u:45,t:65,c:25},balon:{r:4.4,u:65,t:95,c:35},atli:{r:2.6,u:28,t:0,c:0},piyade:{r:2.2,u:22,t:0,c:0}};
+let DRV=null,DRV0=null,drvJoy=null,drvLook=null,drvUI=null;
 const canDrive=t=>!!DRIVE[t];
 // the unit picked on the map, if it is one you can take over here
 function driveCand(){if(SEL.length!==1||ME.dead||DRV)return null;const id=SEL[0];
@@ -2968,31 +2971,57 @@ function driveCand(){if(SEL.length!==1||ME.dead||DRV)return null;const id=SEL[0]
 let drvHint=false;
 function syncDrive(){if(!drvUI)return;const c=driveCand();drvUI.go.hidden=!c;if(c){drvUI.go.textContent=TL('🎮 Yakın bakış','🎮 Close-up');if(!drvHint){drvHint=true;setTimeout(()=>{if(!DRV&&driveCand())tip(TL('Yeni: 🎮 Yakın bakış ile bu birliği kendin sürüp ateş edebilirsin','New: with 🎮 Close-up you can drive this unit and fire it yourself'))},900)}}}
 function enterDrive(){const c=driveCand();if(!c)return;const{u,D}=c;
+  const go=u.s<u.end-1&&u.path&&u.path.pts.length?u.path.pts[u.path.pts.length-1]:null;DRV0={id:u.id,dest:go?{x:go.x,z:go.z}:null,march:!!u.march,lock:u.lock};
   standHere(u);u.drive=true;u.foe=null;u.lock=null;u.march=false;u.goRally=false;u.tgt=null;u.foeS=null;u.atk=false;u.hd2=u.dir||0;u.vgx=u.x;u.vgz=u.z;
   DRV={u,D,type:u.type,yaw0:view.tyaw,yaw:(u.dir||0)+Math.PI,pitch:u.type==='balon'?.7:.3,jx:0,jy:0,cd:0,T:null,cam:null};
   SEL=[];syncCmd();setBuild(null);setAim(null);pick(null);document.body.classList.add('drv');drvUI.box.hidden=false;
   const C=DRIVE[u.type];drvUI.fire.querySelector('b').textContent=C.ic;drvUI.fire.querySelector('small').textContent=C.lb;
   tip(TL('Yakın bakış: soldaki çubukla sür, ekranı sürükleyip etrafa bak, büyük düğmeyle ateş et.','Close-up: drive with the stick on the left, drag the screen to look around, fire with the big button.'))}
-function exitDrive(why){if(!DRV)return;const u=DRV.u,y0=DRV.yaw0||0;DRV=null;view.yaw=view.tyaw=y0;drvJoy=drvLook=null;
-  if(u){u.drive=false;if(u.hp>0&&!u.done&&u.fall==null){standHere(u);SEL=[u.id];selSeen.clear();selSeen.set(u.id,now())}view.tx=view.x=u.x;view.tz=view.z=u.z;view.td=view.d=95}
+function exitDrive(why){if(!DRV)return;const u=DRV.u,y0=DRV.yaw0||0,DD=DRV.D;DRV=null;view.yaw=view.tyaw=y0;drvJoy=drvLook=null;
+  if(u){u.drive=false;if(u.hp>0&&!u.done&&u.fall==null){standHere(u);const o=DRV0&&DRV0.id===u.id?DRV0:null;     // an order it had before the player took over is carried on
+      if(o&&o.dest&&Math.hypot(o.dest.x-u.x,o.dest.z-u.z)>6){try{setRoute(u,DD,[o.dest]);u.march=o.march}catch(e){}}
+      SEL=[u.id];selSeen.clear();selSeen.set(u.id,now())}view.tx=view.x=u.x;view.tz=view.z=u.z;view.td=view.d=95}
   document.body.classList.remove('drv');if(drvUI){drvUI.box.hidden=true;drvUI.knob.style.transform='translate(-50%,-50%)'}syncCmd();if(why)tip(why)}
 // the stick (or WASD) turned into a way to go on the ground
 function driveInput(){let jx=DRV.jx,jy=DRV.jy;
   if(keys.has('w')||keys.has('arrowup'))jy=-1;else if(keys.has('s')||keys.has('arrowdown'))jy=1;
   if(keys.has('a')||keys.has('arrowleft'))jx=-1;else if(keys.has('d')||keys.has('arrowright'))jx=1;
   const fx=-Math.sin(DRV.yaw),fz=-Math.cos(DRV.yaw);return{x:fx*-jy+-fz*jx,z:fz*-jy+fx*jx}}
-const shipWater=(x,z)=>shoreOf(x,z)<-3.5&&Math.abs(x)<L-6&&Math.abs(z)<L-6;
+const WB=VIEW-14;
+function driveOk(u,x,z){if(Math.abs(x)>WB||Math.abs(z)>WB)return false;if(u.type==='balon')return true;
+  if(u.type==='gemi'){const s=shoreOf(x,z);return s<-2.5||s<shoreOf(u.x,u.z)-.02}
+  return canStand(u,x,z)&&Math.abs(x)<L-3&&Math.abs(z)<L-3}
+// what a driven unit cannot pass through: trees, rocks, castles, towers, the shipyard, banner poles and lamp posts
+let OBST=null,obstT=-1e9;
+function obstacles(){if(OBST&&now()-obstT<1200)return OBST;obstT=now();const o=[];
+  for(const p of PROPS)if(p.alive){const rk=p.k.startsWith('rock');o.push({x:p.x,z:p.z,r:rk?p.s*1.05:p.k==='broad'?.75:.6,h:rk?p.s*1.4:7*p.s,cr:rk?p.s*1.2:p.k==='broad'?3*p.s:2.2*p.s})}
+  for(const D of P){if(!D.on)continue;for(const t of D.towers)o.push({x:t.x,z:t.z,r:t.type==='duvar'?WALL*.62:t.type==='ok'?2.3:2.6,h:t.type==='duvar'?2.5:(t.top||6)+3});
+    const c=castlePos(D.seat);o.push({x:c.x,z:c.z,r:0,cs:D.seat});
+    const R=RALLY[D.seat];if(R)for(let i=0;i<5;i++){const a=i/5*6.283+.4;o.push({x:R.x+Math.cos(a)*13,z:R.z+Math.sin(a)*13,r:.3})}
+    const S=SITES[D.seat],d=DOCK[D.seat];if(S&&S.dk&&S.dk.visible&&d){const ca=Math.cos(d.ang),sa=Math.sin(d.ang),w=(lx,lz,r,sea)=>o.push({x:d.land.x+lx*ca+lz*sa,z:d.land.z-lx*sa+lz*ca,r,sea});
+      w(5.5,-3.5,3.3);w(10.5,-3.5,3.3);o[o.length-1].h=o[o.length-2].h=6.5;w(11.2,-8.3,1.6);w(11.2,-10.7,1.6);w(4.8,1.5,1.1);w(11,1.2,.7);w(3.6,-8,.3);w(3.6,14,.3);
+      for(const x of[-10.4,-3.6])for(const z of[-1,11])w(x,z,.45);for(const x of[-9.7,-4.3])for(const z of[-1,3,7,11])w(x,z,.55,true);
+      for(const z of[-2,2.5,7,11.5,16])w(0,z,3.7,true)}}
+  return OBST=o}
+function pushOut(u,x,z){const ur=DRIVE[u.type].ur;if(!ur&&u.type!=='gemi')return{x,z};const sea=u.type==='gemi',R0=sea?5:ur;
+  for(const o of obstacles()){
+    if(o.cs!=null){if(sea)continue;const a=CANG[o.cs],dx=x-o.x,dz=z-o.z,lx=dx*Math.cos(a)+dz*Math.sin(a),lz=-dx*Math.sin(a)+dz*Math.cos(a),E=CH+1.3+ur;     // the castle is a square of walls
+      if(Math.abs(lx)<E&&Math.abs(lz)<E){let nx=lx,nz=lz;if(E-Math.abs(lx)<E-Math.abs(lz))nx=Math.sign(lx||1)*E;else nz=Math.sign(lz||1)*E;x=o.x+nx*Math.cos(a)-nz*Math.sin(a);z=o.z+nx*Math.sin(a)+nz*Math.cos(a)}continue}
+    if(o.sea&&!sea)continue;if(sea&&!o.sea)continue;
+    const dx=x-o.x,dz=z-o.z,m=o.r+R0,d=Math.hypot(dx,dz);if(d<m&&d>1e-4){x=o.x+dx/d*m;z=o.z+dz/d*m}}
+  return{x,z}}
 function driveTick(D,u,dt){
-  const C=DRIVE[u.type];u.foe=null;u.lock=null;u.tgt=null;u.foeS=null;u.march=false;u.siege=false;u.atk=u.type==='atli'&&now()-(u.atkT||0)<C.cd*1000;u.hold=true;
+  const C=DRIVE[u.type];u.foe=null;u.lock=null;u.tgt=null;u.foeS=null;u.march=false;u.siege=false;u.atk=MELEE(u.type)&&now()-(u.atkT||0)<C.cd*1000;u.hold=true;
   if(DRV&&DRV.u===u){DRV.cd=Math.max(0,DRV.cd-dt);if(keys.has(' ')&&DRV.cd<=0)driveFire();driveThreat(D,u,dt)}
   const m=DRV&&DRV.u===u?driveInput():{x:0,z:0},k=Math.min(1,Math.hypot(m.x,m.z));
   if(k<.08){u.moving=false;u.spd=lerp(u.spd||0,0,Math.min(1,dt*5));}
   else{let want=Math.atan2(m.x,m.z),d=want-u.hd2;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
     let back=false;if(u.type==='koc'&&Math.abs(d)>2.3){back=true;want+=Math.PI;d=want-u.hd2;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI}     // a tank backs up instead of swinging round
     u.hd2=turnTo(u.hd2,want,C.turn*dt*(u.type==='gemi'?1:1+Math.min(1,Math.abs(d))));
-    const go=Math.max(0,Math.cos(d))**(u.type==='koc'?3:1.5);u.spd=lerp(u.spd||0,C.sp*k*go*(back?-.6:1),Math.min(1,dt*(u.type==='gemi'?.8:3)))}
-  if(Math.abs(u.spd||0)>.05){const sx=Math.sin(u.hd2)*u.spd*dt,sz=Math.cos(u.hd2)*u.spd*dt,ok=(x,z)=>u.type==='gemi'?shipWater(x,z)||shoreOf(x,z)<shoreOf(u.x,u.z)-.05:u.type==='balon'?Math.abs(x)<L-4&&Math.abs(z)<L-4:canStand(u,x,z)&&Math.abs(x)<L-4&&Math.abs(z)<L-4;
-    if(ok(u.x+sx,u.z+sz)){u.x+=sx;u.z+=sz}else if(ok(u.x+sx,u.z)){u.x+=sx;u.spd*=.7}else if(ok(u.x,u.z+sz)){u.z+=sz;u.spd*=.7}else u.spd=0;     // slide along a shore or a wall rather than stick to it
+    const go=Math.max(0,Math.cos(d))**(u.type==='koc'?3:1.5);u.spd=lerp(u.spd||0,C.sp*k*go*(back?-.6:1),Math.min(1,dt*(u.type==='gemi'?1.4:3)))}
+  if(Math.abs(u.spd||0)>.05){const sx=Math.sin(u.hd2)*u.spd*dt,sz=Math.cos(u.hd2)*u.spd*dt,ok=(x,z)=>driveOk(u,x,z),
+      go=(x,z)=>{const q=pushOut(u,x,z);if(ok(q.x,q.z)){const moved=Math.hypot(q.x-u.x,q.z-u.z);u.x=q.x;u.z=q.z;return moved>Math.hypot(sx,sz)*.15}return false};
+    if(!go(u.x+sx,u.z+sz)){if(!(go(u.x+sx,u.z)||go(u.x,u.z+sz)))u.spd*=.3;else u.spd*=.85}     // slide along a shore, a wall or a tree rather than stick to it
     u.moving=Math.abs(u.spd)>.3}
   u.path=polyPath([{x:u.x,z:u.z},{x:u.x+.01,z:u.z}]);u.s=0;u.end=0;u.off=false}
 // a unit you drive is still under fire: enemy towers shoot at it and enemy soldiers from other screens strike back
@@ -3003,29 +3032,33 @@ function driveThreat(D,u,dt){const Y=UNITS[u.type].yol,uy=u.type==='balon'?20:un
       const r=u.type==='gemi'?shipR(t):T.menzil+(t.lvl-1)*3,d=Math.hypot(u.x-t.x,u.z-t.z);if(d>r)continue;
       t.dcd=(t.dcd||0)-dt;if(t.dcd>0)continue;t.dcd=1/T.hiz;const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
       if(t.type==='top'){const dur=.35+d/55;shell(null,t.x,gy,t.z,u.x,u.z,dur,.4+d*.07,'top',(x,z)=>{if(Math.hypot(u.x-x,u.z-z)<5)u.hp-=dmg;explode(x,z,1.1)},u.type==='gemi'?.6:null)}
-      else{tracer(t.x,gy,t.z,u.x,uy,u.z,.08);u.hp-=dmg;if(t.type!=='ok')boom(u.x,uy,u.z,1.2,'#ffb060')}}
+      else{tracer(t.x,gy,t.z,u.x,uy,u.z,.08);u.hp-=dmg;fxAt(ME,t.x,t.z,t.type==='hava'?'flak':'okcu');fxAt(ME,u.x,u.z,t.type==='ok'?'okcu':'flak');if(t.type!=='ok')boom(u.x,uy,u.z,1.2,'#ffb060')}}
     if(local(E))continue;     // soldiers on a screen run here already fight the driven unit themselves
     for(const o of E.remote.values()){if(o.fl&2||allied(o.from,u.from)||!fighter(o.type)||o.type==='isci'||naval(o.type)!==(u.type==='gemi'))continue;
       const reach=o.type==='koc'?TANK_R:o.type==='dalgic'?11:(u.type==='koc'?4.2:2.8)+(o.type==='atli'?1.2:0),ox=o.x??o.tx,oz=o.z??o.tz;if(Y==='hava'||Math.hypot(ox-u.x,oz-u.z)>reach)continue;
-      o.dcd=(o.dcd||0)-dt;if(o.dcd>0)continue;o.dcd=o.type==='koc'?TANK_CD:1.2;u.hp-=UNITS[o.type].dmg*(UV[o.type]||5)*.5;sparks(u.x,u.z)}}}
+      o.dcd=(o.dcd||0)-dt;if(o.dcd>0)continue;o.dcd=o.type==='koc'?TANK_CD:1.2;u.hp-=UNITS[o.type].dmg*(UV[o.type]||5)*.5;sparks(u.x,u.z);fxAt(ME,u.x,u.z,o.type==='koc'?'gemiVur':'vur')}}}
 // where the crosshair points, within the gun's reach
 function driveAim(){const u=DRV.u,C=DRIVE[DRV.type];if(!C.rng)return null;const p=worldAt(innerWidth/2,innerHeight*.44),hx=-Math.sin(DRV.yaw),hz=-Math.cos(DRV.yaw);
   let x,z;if(p&&(p.x-u.x)*hx+(p.z-u.z)*hz>0){x=p.x;z=p.z}else{x=u.x+hx*C.rng;z=u.z+hz*C.rng}
   let d=Math.hypot(x-u.x,z-u.z);if(d>C.rng){x=u.x+(x-u.x)/d*C.rng;z=u.z+(z-u.z)/d*C.rng;d=C.rng}if(d<C.min){const a=d>.5?Math.atan2(x-u.x,z-u.z):Math.atan2(hx,hz);x=u.x+Math.sin(a)*C.min;z=u.z+Math.cos(a)*C.min}
-  return{x:clamp(x,-L,L),z:clamp(z,-L,L)}}
+  return{x:clamp(x,-VIEW,VIEW),z:clamp(z,-VIEW,VIEW)}}
 function driveFire(){if(!DRV||DRV.cd>0)return;const u=DRV.u,t=DRV.type,C=DRIVE[t];if(!u||u.hp<=0)return;DRV.cd=C.cd;
-  if(t==='atli'){const a=u.hd2,x=u.x+Math.sin(a)*2.6,z=u.z+Math.cos(a)*2.6;u.atkT=now();u.cd=u.cdM=C.cd;sparks(x,z);fxAt(DRV.D,x,z,'vur');shotLand(ME.seat,t,x,z,true);say('atis',{by:ME.seat,k:t,a:[x|0,0,z|0,x|0,z|0,0],t:0,h:0});return}
-  if(t==='balon'){const x=u.x+Math.sin(u.hd2)*(u.spd||0)*.7,z=u.z+Math.cos(u.hd2)*(u.spd||0)*.7,y1=surfaceY(x,z);
+  if(MELEE(t)){const a=u.hd2,f=t==='atli'?2.6:1.6,x=u.x+Math.sin(a)*f,z=u.z+Math.cos(a)*f;u.face=a;u.atkT=now();u.cd=u.cdM=C.cd;sparks(x,z);fxAt(DRV.D,x,z,'vur');shotLand(ME.seat,t,x,z,true);say('atis',{by:ME.seat,k:t,a:[x|0,0,z|0,x|0,z|0,0],t:0,h:0});return}
+  if(t==='balon'){const x=u.x+Math.sin(u.hd2)*(u.spd||0)*.7,z=u.z+Math.cos(u.hd2)*(u.spd||0)*.7,y1=surfaceY(x,z);quake=Math.max(quake,.25);
     balloonBomb(DRV.D,u,x,z,y1,(X,Z)=>shotLand(ME.seat,t,X,Z,true));u.bT=0;const dur=Math.sqrt(Math.max(1,15.8-y1)/9.8*2)*.9;say('atis',{by:ME.seat,k:t,a:[+u.x.toFixed(1),15.8,+u.z.toFixed(1),+x.toFixed(1),+z.toFixed(1),+y1.toFixed(1)],t:+dur.toFixed(2),h:0});return}
   const T=driveAim();if(!T)return;let x0,y0,z0;
   if(t==='koc'){u.fireT=now();u.face=Math.atan2(T.x-u.x,T.z-u.z);const gy=unitY(UNITS.koc,u.x,u.z),m=tankBlast(u.x,u.z,u.face,gy,false);x0=m.x;y0=m.y;z0=m.z;fxAt(DRV.D,u.x,u.z,'gemiTop')}
-  else{u.face=Math.atan2(T.x-u.x,T.z-u.z);const k=u.cn=(u.cn||0)+1&1,mz=shipMuzzle(u,k);x0=mz.x;y0=2.1;z0=mz.z;flame(x0,y0,z0,3.2,.2);puff(x0,2.4,z0,2.2,2.2,.72,1,.5);fxAt(DRV.D,u.x,u.z,'gemiTop')}
-  const y1=surfaceY(T.x,T.z),d=Math.hypot(T.x-x0,T.z-z0),dur=.3+d/85,arc=1.5+d*.075;     // the further it goes, the higher it arcs and the longer it flies
-  shell(DRV.D,x0,y0,z0,T.x,T.z,dur,arc,'top',(X,Z)=>shotLand(ME.seat,t,X,Z,true),y1);
-  say('atis',{by:ME.seat,k:t,a:[+x0.toFixed(1),+y0.toFixed(1),+z0.toFixed(1),+T.x.toFixed(1),+T.z.toFixed(1),+y1.toFixed(1)],t:+dur.toFixed(2),h:+arc.toFixed(1)})}
+  else{u.face=Math.atan2(T.x-u.x,T.z-u.z);let n=0;fxAt(DRV.D,u.x,u.z,'gemiTop');
+    for(let k=0;k<2;k++){if(!turOk(u,k))continue;const mz=shipMuzzle(u,k),tx=T.x+(n?(Math.random()-.5)*5:0),tz=T.z+(n?(Math.random()-.5)*5:0);flame(mz.x,2.1,mz.z,3.2,.2);puff(mz.x,2.4,mz.z,2.2,2.2,.72,1,.5);lob(mz.x,2.1,mz.z,tx,tz,n*.22);n++}
+    if(!n){const mz=shipMuzzle(u,0);lob(mz.x,2.1,mz.z,T.x,T.z,0)}return}
+  lob(x0,y0,z0,T.x,T.z,0)}
+// one shell on its way, here and on every other screen
+function lob(x0,y0,z0,x1,z1,late){const t=DRV.type,y1=surfaceY(x1,z1),d=Math.hypot(x1-x0,z1-z0),dur=.3+d/85+late,arc=1.5+d*.075;     // the further it goes, the higher it arcs and the longer it flies
+  shell(DRV.D,x0,y0,z0,x1,z1,dur,arc,'top',(X,Z)=>shotLand(ME.seat,t,X,Z,true),y1);
+  say('atis',{by:ME.seat,k:t,a:[+x0.toFixed(1),+y0.toFixed(1),+z0.toFixed(1),+x1.toFixed(1),+z1.toFixed(1),+y1.toFixed(1)],t:+dur.toFixed(2),h:+arc.toFixed(1)})}
 // a shell (or a blow) lands: every screen hurts what it runs itself, so each unit and building is hit exactly once
 function shotLand(by,k,x,z,mine){const S=SHOT[k];if(!S||!isFinite(x)||!isFinite(z))return;
-  if(k!=='atli'){const wet=shoreOf(x,z)<WL;explode(x,z,k==='balon'?1:1.15);if(!wet){boom(x,surfaceY(x,z)+1,z,2,'#ff8a30');if(mine)crater(x,z,2.2)}fxAt(ME,x,z,wet?'dalga':'gemiVur')}
+  if(!MELEE(k)){const wet=shoreOf(x,z)<WL,big=k==='balon'?1.45:1.15;explode(x,z,big);if(!wet){boom(x,surfaceY(x,z)+1,z,k==='balon'?3:2,'#ff8a30');if(mine)crater(x,z,k==='balon'?2.8:2.2)}fxAt(ME,x,z,wet?(k==='balon'?'suBomba':'dalga'):k==='balon'?'bomba':'gemiVur');if(mine)try{hitWorld(x,z,S.r*.8)}catch(e){}}     // a hit on the plaza or a bridge can bring it down, as a missile can
   for(const D of P)if(D.on&&local(D))try{shotHurt(D,by,k,x,z)}catch(e){oops(e)}}
 function shotHurt(D,by,k,x,z){const S=SHOT[k];
   for(const o of D.units){if(o.done||o.hp<=0||o.fall!=null||o.ret||o.dove!=null||o.drive&&o.from===by||allied(o.from,by)||flies(UNITS[o.type])||o.type==='denizalti')continue;
@@ -3037,8 +3070,8 @@ function shotHurt(D,by,k,x,z){const S=SHOT[k];
   const c=castlePos(D.seat);if(Math.hypot(c.x-x,c.z-z)<CH+3){D.lastBy=by;damageCastle(D,S.c,x,z)}}
 // a shot fired on another screen: the same flight and burst here, and the hurt to whatever this screen runs
 function onShot(m){if(!m||!Array.isArray(m.a)||m.a.length<6)return;const by=num(m.by,-1),k=m.k;if(!P[by]||by===ME.seat||!SHOT[k])return;
-  const a=m.a.map(v=>num(v)),[x0,y0,z0]=a,x1=clamp(a[3],-L,L),z1=clamp(a[4],-L,L),y1=clamp(a[5],-5,60),dur=clamp(num(m.t,1),0,8),arc=clamp(num(m.h,0),0,20);
-  if(k==='atli'||dur<=0){sparks(x1,z1);fxAt(ME,x1,z1,'vur');shotLand(by,k,x1,z1,false);return}
+  const a=m.a.map(v=>num(v)),[x0,y0,z0]=a,x1=clamp(a[3],-VIEW,VIEW),z1=clamp(a[4],-VIEW,VIEW),y1=clamp(a[5],-5,60),dur=clamp(num(m.t,1),0,8),arc=clamp(num(m.h,0),0,20);
+  if(MELEE(k)||dur<=0){sparks(x1,z1);fxAt(ME,x1,z1,'vur');shotLand(by,k,x1,z1,false);return}
   if(k==='koc'){const q=sndAt(x0,z0);if(q)flame(x0,y0,z0,2.6,.1);fxAt(ME,x0,z0,'gemiTop')}
   shell(null,x0,y0,z0,x1,z1,dur,arc,k==='balon'?'bomb':'top',(X,Z)=>shotLand(by,k,X,Z,false),y1)}
 // keeps the close-up alive: the unit may have died, sunk, or the match ended
@@ -3049,7 +3082,12 @@ function driveFrame(){if(!DRV)return;const u=DRV.u;
 function driveCam(dt){const u=DRV.u,C=DRIVE[DRV.type],k=Math.min(1,dt*14);
   u.vgx=u.vgx==null?u.x:lerp(u.vgx,u.x,k);u.vgz=u.vgz==null?u.z:lerp(u.vgz,u.z,k);
   const gx=u.vgx,gz=u.vgz,gy=DRV.type==='balon'?20:DRV.type==='gemi'?0:unitY(UNITS[DRV.type],gx,gz),p=DRV.pitch,d=C.cam,sy=Math.sin(DRV.yaw),cy=Math.cos(DRV.yaw);
-  let cx=gx+sy*Math.cos(p)*d,cz=gz+cy*Math.cos(p)*d,ch=gy+C.h+Math.sin(p)*d;const gnd=Math.max(heightAt(cx,cz),0)+2;if(ch<gnd)ch=gnd;
+  let dd=d;{const O=obstacles(),cp=Math.cos(p),spn=Math.sin(p);for(let k=2;k<=d;k+=.75){const x=gx+sy*cp*k,z=gz+cy*cp*k,y=gy+C.h+spn*k-.6;let hit=false;
+      for(const o of O){if(o.cs!=null){if(y>heightAt(o.x,o.z)+15)continue;const a=CANG[o.cs],dx=x-o.x,dz=z-o.z;if(Math.max(Math.abs(dx*Math.cos(a)+dz*Math.sin(a)),Math.abs(-dx*Math.sin(a)+dz*Math.cos(a)))<CH+2.2){hit=true;break}continue}
+        if(o.sea||!o.h||y>heightAt(o.x,o.z)+o.h)continue;const rr=(o.cr||o.r)+.6;if((x-o.x)**2+(z-o.z)**2<rr*rr){hit=true;break}}
+      if(hit){dd=Math.max(3.5,k-1.2);break}}}
+  DRV.cd2=DRV.cd2==null?dd:dd<DRV.cd2?lerp(DRV.cd2,dd,Math.min(1,dt*12)):lerp(DRV.cd2,dd,Math.min(1,dt*2));const dn=DRV.cd2;     // quick to pull in, slow to back out
+  let cx=gx+sy*Math.cos(p)*dn,cz=gz+cy*Math.cos(p)*dn,ch=gy+C.h*(.45+.55*dn/d)+Math.sin(p)*dn;const gnd=Math.max(heightAt(cx,cz),0)+2;if(ch<gnd)ch=gnd;
   quake*=Math.max(0,1-dt*6);const q=quake?(Math.random()-.5)*quake*.5:0;
   camera.position.set(cx+q,ch,cz+q);camera.lookAt(gx-sy*12,gy+C.h*.55,gz-cy*12);
   view.x=view.tx=gx;view.z=view.tz=gz;view.d=view.td=80;view.yaw=view.tyaw=DRV.yaw;followSun()}
@@ -3057,7 +3095,12 @@ function driveCam(dt){const u=DRV.u,C=DRIVE[DRV.type],k=Math.min(1,dt*14);
 function driveOverlay(){if(!DRV)return;const u=DRV.u,T=driveAim();
   if(T){const y=surfaceY(T.x,T.z)+.2,c=scrOf(T.x,y,T.z);if(c){const e=scrOf(T.x+2.5,y,T.z),r=e?clamp(Math.hypot(e[0]-c[0],e[1]-c[1]),6,60):14;oc.lineWidth=3;oc.strokeStyle=DRV.cd>0?'rgba(255,255,255,.45)':'rgba(255,214,90,.95)';oc.beginPath();oc.ellipse(c[0],c[1],r,r*.55,0,0,Math.PI*2);oc.stroke();
     oc.beginPath();oc.moveTo(c[0]-r*.4,c[1]);oc.lineTo(c[0]+r*.4,c[1]);oc.moveTo(c[0],c[1]-r*.25);oc.lineTo(c[0],c[1]+r*.25);oc.stroke()}}
-  else if(DRV.type==='balon'){const gy=surfaceY(u.x,u.z),c=scrOf(u.x,gy+.2,u.z);if(c){oc.lineWidth=3;oc.strokeStyle='rgba(255,214,90,.85)';oc.beginPath();oc.ellipse(c[0],c[1],18,10,0,0,Math.PI*2);oc.stroke()}}}
+  else if(DRV.type==='balon'){const lead=(u.spd||0)*.7,x=u.vgx+Math.sin(u.hd2)*lead,z=u.vgz+Math.cos(u.hd2)*lead,gy=surfaceY(x,z)+.25,c=scrOf(x,gy,z),e=scrOf(x+SHOT.balon.r,gy,z),top=scrOf(u.vgx,15.5,u.vgz);
+    if(c){const r=e?clamp(Math.hypot(e[0]-c[0],e[1]-c[1]),12,90):22,ready=DRV.cd<=0;
+      if(top){oc.setLineDash([5,7]);oc.lineWidth=2;oc.strokeStyle='rgba(255,236,170,.75)';oc.beginPath();oc.moveTo(top[0],top[1]);oc.lineTo(c[0],c[1]);oc.stroke();oc.setLineDash([])}
+      oc.fillStyle=ready?'rgba(255,90,40,.22)':'rgba(255,255,255,.12)';oc.beginPath();oc.ellipse(c[0],c[1],r,r*.55,0,0,Math.PI*2);oc.fill();
+      oc.lineWidth=4;oc.strokeStyle='rgba(0,0,0,.55)';oc.stroke();oc.lineWidth=2.5;oc.strokeStyle=ready?'rgba(255,214,90,1)':'rgba(255,255,255,.6)';oc.stroke();
+      oc.beginPath();oc.moveTo(c[0]-r*.35,c[1]);oc.lineTo(c[0]+r*.35,c[1]);oc.moveTo(c[0],c[1]-r*.2);oc.lineTo(c[0],c[1]+r*.2);oc.stroke()}}}
 function mkDrive(){
   const st=document.createElement('style');st.textContent=`
 #drvGo{background:#6b3fa0;border-color:#d7b8ff;color:#fff}
@@ -3848,4 +3891,4 @@ await (async function warmUp(){
   for(const T of TPL.values())T.dirty=T.mem=true;
 })();
 requestAnimationFrame(frame);
-window.__O={muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,syncCmd,seaOnScreen,worldAt};
+window.__O={muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,DRIVE,syncCmd,seaOnScreen,worldAt};
