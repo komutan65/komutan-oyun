@@ -33,7 +33,8 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
   drum(t,i,I){const c=this.ctx,q=i%2===0;
     if(I>0.28&&q){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(46,t+0.3);o.connect(g);g.connect(this.mus);this.env(g,t,0.005,(I-0.28)*0.7*(i%8===0?1.3:1),0,0.45);o.start(t);o.stop(t+0.6)}
     if(this.boss&&i%8===0){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(75,t);o.frequency.exponentialRampToValueAtTime(34,t+0.9);o.connect(g);g.connect(this.mus);this.env(g,t,0.005,0.55,0,1.3);o.start(t);o.stop(t+1.5)}},
-  ok(k,gap,opt){const c=this.ctx;if(!c||c.state!=='running'||(opt&&!this.ayar[opt]))return false;const n=c.currentTime;if(n-(this.last[k]||0)<gap)return false;this.last[k]=n;return true},
+  ok(k,gap,opt){const c=this.ctx;if(!c||c.state!=='running'||(opt&&!this.ayar[opt]))return false;if(this.lc!==c){this.lc=c;this.last={}}const n=c.currentTime;     // a fresh sound engine (after the background) counts its time from zero again: old marks would mute every effect for minutes
+    if(n-(this.last[k]||0)<gap)return false;this.last[k]=n;return true},
   // every sound is made here in code, except two real recordings: sword clashes and horse hooves (0 A.D. by Wildfire Games, CC BY-SA 3.0, see ses/LISANS-0AD.txt);
   // the made-up versions play until the recordings have loaded, then step aside
   bake(){const c=this.ctx,R=c.sampleRate,B=this.B={};

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dört Cephe</title>
 <script type="importmap">{"imports":{"three":"../three.min.js"}}</script>
-<link rel="stylesheet" href="lobby.css?v=20261212a">
+<link rel="stylesheet" href="lobby.css?v=20261212b">
 <style>
 /* Georgia draws numbers at uneven heights (old-style figures): every digit in the game comes from an even, upright font instead */
 @font-face{font-family:'Rakam';src:local('Helvetica Neue'),local('HelveticaNeue'),local('Arial'),local('Roboto'),local('Segoe UI');unicode-range:U+0030-0039,U+002E,U+002C,U+002B,U+002F,U+0025}
@@ -96,7 +96,7 @@ body.nohud #hud,body.nohud #ov{display:none}
 #chatRow button{padding:5px 10px}#chatX{position:absolute;right:6px;top:6px;padding:2px 8px;z-index:1}#chatLog{padding-right:30px}
 body.chatting #eye,body.chatting #ver{display:none}
 #tutP{position:absolute;left:50%;bottom:180px;transform:translateX(-50%);width:min(460px,94vw);box-sizing:border-box;pointer-events:auto;padding:10px 12px;background:rgba(18,26,40,.95);border:2px solid #ffd98a;border-radius:10px;font-size:14px;line-height:1.35}
-#tutP[hidden]{display:none}#bar.thide{display:none!important}@media (max-width:700px){body.tut #tutP{left:8px;transform:none;width:calc(100vw - 96px)}}
+#tutP[hidden]{display:none}#bar.thide{display:none!important}@media (max-width:700px){body.tut #tutP{left:8px;transform:none;width:calc(100vw - 142px)}}
 body.tut #rivals,body.tut #chatB,body.tut #bSes,body.tut #bHome,body.tut #bAll,body.tut #cmdBar,body.tut #ver{display:none!important}body.tut #tutP{padding:8px 10px}body.tut #tutX{font-size:13.5px}#tutP.ok{border-color:#9df0b4}#tutH{display:flex;justify-content:space-between;align-items:baseline;color:#ffd98a}#tutP.ok #tutH{color:#9df0b4}#tutN{font-size:12px;opacity:.75}
 #tutX{margin:0 0 8px;font-size:13px;opacity:.9}#tutX[hidden]{display:none}#tutM{padding:0 8px!important;margin-left:6px;font-size:14px}#tutH2{margin:6px 0 6px;padding:7px 9px;border-radius:7px;background:#ffd98a;color:#1a1206;font-weight:700;font-size:15px}
 #tutP.ok{background:rgba(22,96,52,.97);border-color:#9df0b4;border-width:3px;box-shadow:0 0 24px rgba(120,255,160,.7)}#tutP.ok #tutH2{background:#9df0b4;font-size:17px}#tutP.ok #tutH{color:#fff}
@@ -127,6 +127,8 @@ body.tut #rivals,body.tut #chatB,body.tut #bSes,body.tut #bHome,body.tut #bAll,b
   #rallyP{font-size:13px;padding:8px}
 }
 .credits{font-size:9.5px;opacity:.45;margin:12px 0 0;line-height:1.4}.credits a{color:inherit}
+body.aiming #bar,body.aiming #actBox,body.aiming .grp,body.aiming #cmdBar,body.aiming #rivals,body.aiming #tools{display:none!important}
+#tutP{max-width:calc(100vw - 142px)}@media (min-width:701px){#tutP{max-width:min(460px,calc(100vw - 300px))}}     
 </style>
 </head>
 <body>
@@ -167,7 +169,7 @@ body.tut #rivals,body.tut #chatB,body.tut #bSes,body.tut #bHome,body.tut #bAll,b
 <button id="eye" title="Ekranı gizle" aria-label="Ekranı gizle" hidden>👁</button>
 <div id="rot"><div id="rotRow"><button id="rotL" title="Haritayı sola döndür" aria-label="Haritayı sola döndür">⟲</button><button id="rotR" title="Haritayı sağa döndür" aria-label="Haritayı sağa döndür">⟳</button></div></div>
 
-<div id="ver" data-en="Version 64">Sürüm 64</div>
+<div id="ver" data-en="Version 65">Sürüm 65</div>
 <div id="lobby"><div class="lbox">
   <h1 data-en="FOUR FRONTS">DÖRT CEPHE</h1>
   <p id="lOnline" hidden></p>
@@ -204,6 +206,6 @@ body.tut #rivals,body.tut #chatB,body.tut #bSes,body.tut #bHome,body.tut #bAll,b
 </div></div>
 <div id="arenaEnd" hidden><div class="lbox"><h1 id="aeTitle"></h1><p class="sub" id="aeText"></p><button id="aeAgain" class="go" data-en="New match">Yeni maç</button><button id="aeWatch" data-en="Watch the match">Maçı izle</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="lobby.js?v=20261212a"></script>
+<script src="lobby.js?v=20261212b"></script>
 </body>
 </html>
