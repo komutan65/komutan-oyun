@@ -9,7 +9,19 @@ export async function loadHorses(scene,CAP,V){
   const r=await fetch('model/at.bin?v='+V);if(!r.ok)throw new Error('at.bin');const buf=await r.arrayBuffer(),dv=new DataView(buf),jl=dv.getUint32(0,true),pad=a=>a+((4-a%4)%4);
   const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+pad(jl);const nv=h.nv;
   const C8=new Uint8Array(buf,o,nv*3);o+=pad(nv*3);const K8=new Uint8Array(buf,o,nv);o+=pad(nv);
-  const colA=new THREE.BufferAttribute(Float32Array.from(C8,x=>Math.pow(x/255,2.2)),3),keepA=new THREE.BufferAttribute(Float32Array.from(K8),1);
+  // the model has no eyes: two small dark glossy ones are added, carried in every frame by three points of the head
+  // (each side of the brow and the tip of the nose), so they turn and nod with it
+  const EYE=new THREE.IcosahedronGeometry(1,1).toNonIndexed().attributes.position.array,EN=EYE.length/3,AL=724,AR=1654,AN=264,eyeOk=nv>AR&&nv>AL;
+  const NE=eyeOk?EN*2:0,nv2=nv+NE;
+  const C2=new Float32Array(nv2*3),K2=new Float32Array(nv2);for(let i=0;i<nv*3;i++)C2[i]=Math.pow(C8[i]/255,2.2);for(let i=0;i<nv;i++)K2[i]=K8[i];
+  for(let i=nv;i<nv2;i++){C2[i*3]=.012;C2[i*3+1]=.01;C2[i*3+2]=.01;K2[i]=1}
+  const withEyes=P=>{if(!eyeOk)return P;const Q=new Float32Array(nv2*3);Q.set(P);const g=i=>[P[i*3],P[i*3+1],P[i*3+2]],L=g(AL),R=g(AR),N=g(AN);
+    const c=[(L[0]+R[0])/2,(L[1]+R[1])/2,(L[2]+R[2])/2],sx=[L[0]-R[0],L[1]-R[1],L[2]-R[2]],hw=Math.hypot(...sx)/2;sx[0]/=2*hw;sx[1]/=2*hw;sx[2]/=2*hw;
+    let f=[N[0]-c[0],N[1]-c[1],N[2]-c[2]];const d=f[0]*sx[0]+f[1]*sx[1]+f[2]*sx[2];f=[f[0]-sx[0]*d,f[1]-sx[1]*d,f[2]-sx[2]*d];const fl=Math.hypot(...f)||1;f=f.map(v=>v/fl);
+    const up=[sx[1]*f[2]-sx[2]*f[1],sx[2]*f[0]-sx[0]*f[2],sx[0]*f[1]-sx[1]*f[0]],sg=up[1]<0?-1:1;
+    let o=nv*3;for(const side of[1,-1]){const e=[0,1,2].map(k=>c[k]+sx[k]*side*hw*.86+f[k]*.15+up[k]*sg*-.22);for(let j=0;j<EN;j++){Q[o++]=e[0]+EYE[j*3]*.055;Q[o++]=e[1]+EYE[j*3+1]*.06;Q[o++]=e[2]+EYE[j*3+2]*.065}}
+    return Q};
+  const colA=new THREE.BufferAttribute(C2,3),keepA=new THREE.BufferAttribute(K2,1);
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0,flatShading:false});
   mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aKeep;attribute vec3 p2;attribute vec3 n2;attribute float aBl;attribute float aRid;varying float vKeep;')
     .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(mix(normal,n2,aBl));\n#ifdef USE_TANGENT\nvec3 objectTangent=vec3(tangent.xyz);\n#endif')
@@ -20,7 +32,7 @@ export async function loadHorses(scene,CAP,V){
   const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dm.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 p2;attribute float aBl;attribute float aKeep;attribute float aRid;').replace('#include <begin_vertex>','vec3 transformed=mix(position,p2,aBl);if(aKeep>1.5&&aRid<.5)transformed=vec3(0.);')};
   const clips={};
   for(const k of h.order){const n=h.clips[k].n,ms=[];
-    for(let f=0;f<n;f++){const a=new Int16Array(buf,o,nv*3);o+=pad(nv*6);const P=new Float32Array(nv*3);for(let i=0;i<P.length;i++)P[i]=a[i]*h.q;
+    for(let f=0;f<n;f++){const a=new Int16Array(buf,o,nv*3);o+=pad(nv*6);const P0=new Float32Array(nv*3);for(let i=0;i<P0.length;i++)P0[i]=a[i]*h.q;const P=withEyes(P0);
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('color',colA);g.setAttribute('aKeep',keepA);g.computeVertexNormals();g.computeBoundingSphere();
       g.setAttribute('aBl',new THREE.InstancedBufferAttribute(new Float32Array(CAP),1));g.setAttribute('aRid',new THREE.InstancedBufferAttribute(new Float32Array(CAP),1));
       const m=new THREE.InstancedMesh(g,mat,CAP);m.customDepthMaterial=dm;m.castShadow=true;m.frustumCulled=false;m.count=0;m.visible=false;m.setColorAt(0,new THREE.Color('#fff'));m.userData.n=0;scene.add(m);ms.push(m)}
