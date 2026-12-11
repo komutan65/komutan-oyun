@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261130f';
-import {loadHorses} from './meydan/at.js?v=20261130f';
+import {SES} from './ses.js?v=20261211a';
+import {loadHorses} from './meydan/at.js?v=20261211a';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -11,7 +11,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='59';
+let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='60';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -774,7 +774,7 @@ function scanFoes(D){
   const BR=t=>t==='koc'?3.1:t==='atli'?2.2:1;
   for(const a of D.units){if(!fighter(a.type)||a.ret||a.fall!=null||a.type==='balon'||a.type==='isci')continue;const ra=BR(a.type);
     for(const e of all){if(e.nav||e.type==='balon'||e.type==='isci'||allied(e.from,a.from))continue;const dx=e.x-a.x,dz=e.z-a.z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const m=ra+BR(e.type),d=Math.hypot(dx,dz)||.01;
-      if(d<m){const k=(m-d)/d*6;a.vx-=dx*k;a.vz-=dz*k;if(a.type==='atli'||e.type==='atli'||a.type==='koc'||e.type==='koc'){const h=(m-d)/d*.5,nx=a.x-dx*h,nz=a.z-dz*h;if(canStand(a,nx,nz)){a.x=nx;a.z=nz}}}}}
+      if(d<m){const k=(m-d)/d*6;a.vx-=dx*k;a.vz-=dz*k;if(a.type==='atli'||e.type==='atli'||a.type==='koc'||e.type==='koc'){const h=(m-d)/d*.5,nx=a.x-dx*h,nz=a.z-dz*h;if(canStand(a,nx,nz)){a.x=nx;a.z=nz;a.shT=simT}}}}}
 }
 // frogmen throw smoke grenades in front of guns that cover their way in; nothing in the smoke can be aimed at
 const inSmoke=(D,x,z)=>{const S=D.smk;if(!S||!S.length)return false;for(const q of S)if((x-q.x)**2+(z-q.z)**2<q.r*q.r)return true;return false};
@@ -809,7 +809,7 @@ function bigSep(D){const R2=t=>t==='atli'?2.15:t==='koc'?2.8:t==='piyade'||t==='
   for(const a of D.units){const ra=R2(a.type);if(!ra||a.done||a.fall!=null||a.sink!=null||a.emerge>0)continue;
     for(const O of P){if(!O.on||!local(O))continue;for(const b of O.units){if(b===a)continue;const rb=R2(b.type);if(!rb||b.done||b.fall!=null||b.sink!=null||(rb<1&&ra<1))continue;const m=ra+rb,dx=b.x-a.x,dz=b.z-a.z;if(Math.abs(dx)>m||Math.abs(dz)>m)continue;const d=Math.hypot(dx,dz)||.01;if(d>=m)continue;
       // the smaller body gives way; two equals share the shove
-      const ka=ra<rb?1:ra>rb?0:.5,h=(m-d)/d;const ax=a.x-dx*h*ka,az=a.z-dz*h*ka;if(ka&&canStand(a,ax,az)){a.x=ax;a.z=az;if(a.lx!=null){a.lx-=dx*h*ka;a.lz-=dz*h*ka}}}}}}
+      const ka=ra<rb?1:ra>rb?0:.5,h=(m-d)/d;const ax=a.x-dx*h*ka,az=a.z-dz*h*ka;if(ka&&canStand(a,ax,az)){a.x=ax;a.z=az;a.shT=simT;if(a.lx!=null){a.lx-=dx*h*ka;a.lz-=dz*h*ka}}}}}}
 function towerOut(D){if(!D.towers.length)return;
   for(const u of D.units){if(u.done||u.fall!=null||u.ret)continue;const own=allied(u.from,D.seat),Y=UNITS[u.type].yol;if(Y!=='kara'&&Y!=='su')continue;const ur=u.type==='koc'?2.2:u.type==='atli'?1.4:.7;
     for(const t of D.towers){const wall=t.type==='duvar';if(wall&&u.road&&own)continue;const r=(wall?1.4:2.3)+ur,dx=u.x-t.x,dz=u.z-t.z;if(Math.abs(dx)>r||Math.abs(dz)>r)continue;const d=Math.hypot(dx,dz)||.01;
@@ -972,7 +972,8 @@ function simDefender(D,dt){
     }else if(u.s<u.end){
       // keep a body's length behind whoever is in front on the same way, rather than walking into him (single file on bridges)
       let st=step;if(!air&&!(u.qP>0)&&(u.type==='koc'||nearDeck(u.x,u.z))){const big=u.type==='koc'?3.4:u.type==='atli'?2:1.1,fx=Math.sin(u.dir??0),fz=Math.cos(u.dir??0);
-        for(const o of D.units){if(o===u||o.done||o.ret||o.from!==u.from||flies(UNITS[o.type])||naval(o.type))continue;const dx=o.x-u.x,dz=o.z-u.z;if(Math.abs(dx)>7||Math.abs(dz)>7)continue;
+        for(const o of D.units){if(o===u||o.done||o.ret||o.from!==u.from||flies(UNITS[o.type])||naval(o.type))continue;if(o.s<o.end-.5&&o.s+.5<u.s&&Math.abs(o.end-u.end)<12)continue;const dx=o.x-u.x,dz=o.z-u.z;if(Math.abs(dx)>7||Math.abs(dz)>7)continue;     // one that is behind me on the same march never holds me up
+          
           const ahead=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx),ob=o.type==='koc'?3.4:o.type==='atli'?2:1.1;if(ahead>0&&ahead<big+ob&&side<(u.type==='koc'||o.type==='koc'?2.6:1.2)&&(o.s>=o.end||o.atk||!o.moving||o.type==='koc'&&u.type!=='koc'||ahead<(big+ob)*.7)){st=Math.min(st,Math.max(0,ahead-(big+ob)*.85)*.5);}}}
       if(u.qP>0)u.qP-=dt;else if(st<step*.3){if((u.qT=(u.qT||0)+dt)>4){u.qT=0;u.qP=2.5}}else u.qT=0;     // never wait forever: after a while, squeeze past
       // nobody on foot walks out over open water: if the way ahead has no bridge any more, find another way by land or stop at the bank
@@ -986,9 +987,9 @@ function simDefender(D,dt){
       if(!air&&U.yol!=='deniz'&&nearDeck(nx,nz)&&!canStand(u,nx,nz)){u.lx*=.5;u.lz*=.5;nx=p.x;nz=p.z}     // a side-step that would leave the bridge or the bank keeps to the middle of the way
       // a body held back by someone in the way walks on from where it stands: it is never snapped forward onto the path and shoved back
       // again the next moment (that tug of war made men and horses shake on the spot). Blocked too long on the way to a muster spot, it waits where it is
-      if(!air&&U.yol!=='deniz'){const dx=nx-u.x,dz=nz-u.z,dd=Math.hypot(dx,dz),mx=step*1.5+.04;
-        if(dd>mx){u.x+=dx/dd*mx;u.z+=dz/dd*mx;u.s=Math.max(0,u.s-st*.9);if((u.blk=(u.blk||0)+dt)>3&&u.rs!=null){const q=pointOn(u.path,u.path.len);if(Math.hypot(q.x-u.x,q.z-u.z)<7){u.end=u.s;u.back=20}u.blk=0}}else{u.x=nx;u.z=nz;u.blk=0}}
-      else{u.x=nx;u.z=nz}
+      if(!air&&U.yol!=='deniz'&&simT-(u.shT||-9)<.4&&u.end-u.s<14&&!(u.nsT>simT)){const dx=nx-u.x,dz=nz-u.z,dd=Math.hypot(dx,dz),mx=step*1.5+.04;
+        if(dd>mx){u.x+=dx/dd*mx;u.z+=dz/dd*mx;u.s=Math.max(0,u.s-st*.9);if((u.blk=(u.blk||0)+dt)>2.5){const q=pointOn(u.path,u.path.len);if(u.rs!=null&&Math.hypot(q.x-u.x,q.z-u.z)<7){u.end=u.s;u.back=20}else u.nsT=simT+4;u.blk=0}}else{u.x=nx;u.z=nz;u.blk=0}}
+      else{u.x=nx;u.z=nz;u.blk=0}
       u.face=null;u.road=true}
     else if(air&&!own&&u.cmd&&u.siege&&(()=>{const a=u.id*2.399,r=5+(u.id%3)*3.2,tx=home.x+Math.cos(a)*r,tz=home.z+Math.sin(a)*r,d=Math.hypot(tx-u.x,tz-u.z);if(d<1.2)return false;const k=Math.min(d,step);u.x+=(tx-u.x)/d*k;u.z+=(tz-u.z)/d*k;return true})()){}     // each balloon takes its own spot over the castle, never the same one
     else if(!own&&u.cmd&&u.siege&&dh>(air?13:u.type==='koc'?CH+TANK_R-2:CH+5.5)){            // sent at the castle but not there yet: close in, never strike from afar
@@ -1174,7 +1175,8 @@ function botThink(D){
     sendUnit(D,to,k,k==='fuze'&&ts.length?(t=>({at:[t.x,t.z]}))(big.length&&Math.random()<.7?big[0]:ts[Math.random()*ts.length|0]):k==='ucak'?(()=>{const T=P[to].towers.filter(t=>t.type!=='duvar'),t=T.length&&Math.random()<.7?T[Math.random()*T.length|0]:castlePos(to),r=runFor(D.seat,to,t.x,t.z);r[2]+=(Math.random()-.5)*2.4;return{ln:r}})():k==='balon'?{via:bv}:undefined)}
 }
 let botAcc=0;
-function sim(dt){
+let simT=0;
+function sim(dt){simT+=dt;
   if(TUT)tutTick(dt);
   simShells(dt);
   for(const D of P){if(D.dead){if(local(D)&&D.units.length&&now()-D.deadAt<90000)simDefender(D,dt);else{if(D.units.length&&local(D))D.units.length=0;if(D.smk)smokeTick(D,dt)}continue}if(!local(D))continue;     // smoke still clears over a fallen base; a battle there plays out
@@ -1546,7 +1548,7 @@ function buildForest(){
   if(0)for(const[x,z,w,d]of[[0,-(F+E/2),E*2+F*2,E],[0,F+E/2,E*2+F*2,E],[-(F+E/2),0,E,F*2],[F+E/2,0,E,F*2]]){const g=new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/34,uv.getY(i)*d/34);const m=new THREE.Mesh(g,gm);m.position.set(x,.9,z);m.receiveShadow=true;scene.add(m)}
   {const n=small?1300:3400,bush=new THREE.InstancedMesh(treeGeos().bush,treeGeos().mat('#ffffff',0),n),cc=new THREE.Color();bush.frustumCulled=false;
    let sdb=777;const Rb=()=>(sdb=(sdb*16807)%2147483647)/2147483647;let k=0;
-   while(k<n){const x=(Rb()-.5)*1100,z=(Rb()-.5)*1100;if(outerD(x,z)<4||landH(x,z)>120||outerSlope(x,z)>.5)continue;const sc=.55+Rb()*1.1;vp.set(x,outerY(x,z)+sc*.25,z);qt.setFromAxisAngle(UP,Rb()*6.3);vs.set(sc*1.25*(.85+Rb()*.3),sc*(.8+Rb()*.4),sc*1.25*(.85+Rb()*.3));vp.y-=sc*.25;mx.compose(vp,qt,vs);bush.setMatrixAt(k,mx);const sh=.85+Rb()*.3;cc.setRGB((.3+Rb()*.12)*sh,(.5+Rb()*.14)*sh,(.18+Rb()*.08)*sh);bush.setColorAt(k,cc);k++}
+   while(k<n){const x=(Rb()-.5)*1100,z=(Rb()-.5)*1100;if(inVill(x,z,20)||outerD(x,z)<4||landH(x,z)>120||outerSlope(x,z)>.5)continue;const sc=.55+Rb()*1.1;vp.set(x,outerY(x,z)+sc*.25,z);qt.setFromAxisAngle(UP,Rb()*6.3);vs.set(sc*1.25*(.85+Rb()*.3),sc*(.8+Rb()*.4),sc*1.25*(.85+Rb()*.3));vp.y-=sc*.25;mx.compose(vp,qt,vs);bush.setMatrixAt(k,mx);const sh=.85+Rb()*.3;cc.setRGB((.3+Rb()*.12)*sh,(.5+Rb()*.14)*sh,(.18+Rb()*.08)*sh);bush.setColorAt(k,cc);k++}
    vs.set(1,1,1);bush.count=k;scene.add(bush)}
   const TG=treeGeos(),{pine,pine2,broad,birch}=TG;
   const N=small?4800:11500,KIND=[
@@ -1561,7 +1563,7 @@ function buildForest(){
   for(const K of KIND){K.mats=K.parts.map(([g,c,leafy,needle])=>leafy?TG.mat(c,needle):new THREE.MeshStandardMaterial({color:c,roughness:.93}));K.cap=Math.ceil(N*K.n);K.k=0;K.tiles=[...Array(TS*TS)].map(()=>({m:[],c:[]}))}
   let tries=0,done=0;const HS=new Map(),hk=(i,j)=>i*4099+j;     // spatial hash: no two trees grow into each other
   while(done<N&&tries<N*12){tries++;
-    const x=(R()-.5)*REACH*2,z=(R()-.5)*REACH*2;if(outerD(x,z)<10)continue;{const hh=landH(x,z),sl=outerSlope(x,z);if(hh>105+R()*25||sl>.42+R()*.12)continue}
+    const x=(R()-.5)*REACH*2,z=(R()-.5)*REACH*2;if(outerD(x,z)<10||inVill(x,z,22))continue;{const hh=landH(x,z),sl=outerSlope(x,z);if(hh>105+R()*25||sl>.42+R()*.12)continue}
     const g=fbm(grove,x*.007+40,z*.007+40);if(R()>smooth(.22,.5,g)*.9+.1)continue;          // groves and clearings
     const r=R();let K=KIND[KIND.length-1],acc=0;for(const q of KIND){acc+=q.n;if(r<acc){K=q;break}}if(K.k>=K.cap)continue;
     const sc=.75+R()*.75*(.6+g),fm=R();let ax=1,ay=1,tr=1,tg=1,tb=1;
@@ -1578,7 +1580,7 @@ function buildForest(){
       const h=mk(g);if(gl){const l=mk(gl);l.visible=false;ft.hi.push(h);ft.lo.push(l)}})});
   // boulders strewn over the hills beyond the sea, more of them on the steep ground
   for(let rv=0;rv<3;rv++){const n=small?75:175,rk=new THREE.InstancedMesh(rockGeo(1,rv),new THREE.MeshStandardMaterial({color:'#fff',roughness:.93,flatShading:true}),n),cc=new THREE.Color();rk.receiveShadow=true;let k=0,t2=0;
-    while(k<n&&t2++<n*30){const x=(R()-.5)*REACH*2.6,z=(R()-.5)*REACH*2.6;if(outerD(x,z)<6)continue;const sl=outerSlope(x,z),hh=landH(x,z);if(R()>.25+sl*1.6||hh>170)continue;
+    while(k<n&&t2++<n*30){const x=(R()-.5)*REACH*2.6,z=(R()-.5)*REACH*2.6;if(outerD(x,z)<6||inVill(x,z,12))continue;const sl=outerSlope(x,z),hh=landH(x,z);if(R()>.25+sl*1.6||hh>170)continue;
       const sc=(.7+R()*2.2)*(1+sl);vp.set(x,outerY(x,z)-.2*sc,z);qt.setFromAxisAngle(UP,R()*6.28);vs.set(sc*(.8+R()*.5),sc*(.6+R()*.5),sc*(.8+R()*.5));mx.compose(vp,qt,vs);rk.setMatrixAt(k,mx);
       const v=.42+R()*.22;cc.setRGB(v*1.02,v,v*(.9+R()*.12));rk.setColorAt(k,cc);k++}
     vs.set(1,1,1);rk.count=k;rk.computeBoundingSphere();scene.add(rk)}
@@ -2421,17 +2423,25 @@ const turnTo=(a,b,m)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d
 let curTA=0,curTA2=0,curRoll=0,curRC=0,curTRD=0;
 // ---- tanks: tracks pressed into the ground behind them, dust and exhaust as they drive, the gun's kick
 // track marks: one instanced strip per step of the way; each fades out by itself over half a minute (its birth time is in the instance)
-const TRK={N:1800,i:0,m:null};
-function trackMark(x,z,a){
-  if(!TRK.m){const g=new THREE.PlaneGeometry(4.1,.95).rotateX(-Math.PI/2);const at=new THREE.InstancedBufferAttribute(new Float32Array(TRK.N).fill(-1e4),1);g.setAttribute('aT',at);
+// ground marks (tank tracks, hoof prints): one instanced strip per step of the way; each fades out by itself (its birth time is in the instance)
+function decalPool(N,w,l,life,frag){return{N,w,l,life,frag,i:0,m:null}}
+const TRK=decalPool(1800,4.1,.95,32,'float x=vUv.x,b=step(x,.21)+step(.79,x);if(b<.5)discard;float c=step(.42,fract(vUv.y*3.));float e=smoothstep(0.,.05,min(x,1.-x))*smoothstep(0.,.04,abs(x-.21)*step(x,.21)+abs(x-.79)*step(.79,x));gl_FragColor=vec4(vec3(.17,.14,.1)*(.85+.3*c),vA*(.30+.22*c)*(.55+.45*e));');
+const HOOF=decalPool(900,1.1,1.3,16,'vec2 q=vUv-.5;float a=0.;for(int k=0;k<2;k++){vec2 o=vec2(k==0?-.22:.22,k==0?.18:-.18);vec2 d=(q-o)*vec2(4.,3.2);float r=length(d);a=max(a,smoothstep(1.,.75,r)*smoothstep(.25,.55,r+.3*d.y));}if(a<.02)discard;gl_FragColor=vec4(.2,.16,.11,vA*.34*a);');
+function decal(D,x,z,a){
+  if(!D.m){const g=new THREE.PlaneGeometry(D.w,D.l).rotateX(-Math.PI/2);const at=new THREE.InstancedBufferAttribute(new Float32Array(D.N).fill(-1e4),1);g.setAttribute('aT',at);
     const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,uniforms:{uNow:{value:0}},
-      vertexShader:'attribute float aT;uniform float uNow;varying vec2 vUv;varying float vA;void main(){vUv=uv;vA=clamp(1.-(uNow-aT)/32.,0.,1.)*clamp((uNow-aT)*6.,0.,1.);gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',
-      fragmentShader:'varying vec2 vUv;varying float vA;void main(){float x=vUv.x,b=step(x,.21)+step(.79,x);if(b<.5)discard;float c=step(.42,fract(vUv.y*3.));float e=smoothstep(0.,.05,min(abs(x-.0),abs(x-1.)))*smoothstep(0.,.04,abs(x-.21)*step(x,.21)+abs(x-.79)*step(.79,x));gl_FragColor=vec4(vec3(.17,.14,.1)*(.85+.3*c),vA*(.30+.22*c)*(.55+.45*e));}'});
-    TRK.m=new THREE.InstancedMesh(g,mat,TRK.N);TRK.m.frustumCulled=false;TRK.m.renderOrder=1;TRK.at=at;for(let i=0;i<TRK.N;i++){mx.makeTranslation(0,-999,0);TRK.m.setMatrixAt(i,mx)}scene.add(TRK.m)}
-  const i=TRK.i;TRK.i=(i+1)%TRK.N;const y=Math.max(heightAt(x,z),0)+.07,ax=Math.cos(a),az=Math.sin(a),dh=heightAt(x+Math.sin(a)*1.2,z+Math.cos(a)*1.2)-heightAt(x-Math.sin(a)*1.2,z-Math.cos(a)*1.2),sh=heightAt(x+ax*1.8,z-az*1.8)-heightAt(x-ax*1.8,z+az*1.8);
+      vertexShader:`attribute float aT;uniform float uNow;varying vec2 vUv;varying float vA;void main(){vUv=uv;vA=clamp(1.-(uNow-aT)/${D.life.toFixed(1)},0.,1.)*clamp((uNow-aT)*6.,0.,1.);gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 vUv;varying float vA;void main(){${D.frag}}`});
+    D.m=new THREE.InstancedMesh(g,mat,D.N);D.m.frustumCulled=false;D.m.renderOrder=1;D.at=at;for(let i=0;i<D.N;i++){mx.makeTranslation(0,-999,0);D.m.setMatrixAt(i,mx)}scene.add(D.m)}
+  const i=D.i;D.i=(i+1)%D.N;const y=Math.max(heightAt(x,z),0)+.07,ax=Math.cos(a),az=Math.sin(a),dh=heightAt(x+Math.sin(a)*1.2,z+Math.cos(a)*1.2)-heightAt(x-Math.sin(a)*1.2,z-Math.cos(a)*1.2),sh=heightAt(x+ax*1.8,z-az*1.8)-heightAt(x-ax*1.8,z+az*1.8);
   qt.setFromAxisAngle(UP,a);qr.setFromAxisAngle(XA,-Math.atan2(dh,2.4));qt.multiply(qr);qr.setFromAxisAngle(ZA,Math.atan2(sh,3.6));qt.multiply(qr);mx.compose(vp.set(x,y,z),qt,vs.set(1,1,1));
-  TRK.m.setMatrixAt(i,mx);TRK.m.instanceMatrix.needsUpdate=true;TRK.at.array[i]=now()/1000;TRK.at.needsUpdate=true}
-function tankTick(o,x,z,dir,rdt,moving){if(TRK.m)TRK.m.material.uniforms.uNow.value=now()/1000;
+  D.m.setMatrixAt(i,mx);D.m.instanceMatrix.needsUpdate=true;D.at.array[i]=now()/1000;D.at.needsUpdate=true}
+const trackMark=(x,z,a)=>decal(TRK,x,z,a);
+function decalTick(){const t=now()/1000;if(TRK.m)TRK.m.material.uniforms.uNow.value=t;if(HOOF.m)HOOF.m.material.uniforms.uNow.value=t}
+// a galloping horse kicks up dust and leaves hoof prints on dry ground
+function hoofTick(o,x,z,dir,rdt,moving){if(o.hfx==null){o.hfx=x;o.hfz=z}const d=Math.hypot(x-o.hfx,z-o.hfz);if(d<1.5)return;const far=d>8;o.hfx=x;o.hfz=z;if(far||!moving)return;const h=heightAt(x,z);if(h<.15||onDeck(x,z))return;
+  decal(HOOF,x,z,dir);if(camera.position.distanceToSquared(vp.set(x,0,z))<170*170&&Math.random()<.55)puff(x-Math.sin(dir)*1.6,h+.3,z-Math.cos(dir)*1.6,.8,1,.62,.5,.5)}
+function tankTick(o,x,z,dir,rdt,moving){
   if(o.tkx==null){o.tkx=x;o.tkz=z;o.odo=0;o.tmx=x;o.tmz=z}
   const d=Math.hypot(x-o.tkx,z-o.tkz);o.tkx=x;o.tkz=z;if(d<3)o.odo+=d;curTRD=(o.odo%.52);
   const md=Math.hypot(x-o.tmx,z-o.tmz);if(md>.9){if(md<6&&heightAt(x,z)>.05)trackMark((x+o.tmx)/2,(z+o.tmz)/2,dir);o.tmx=x;o.tmz=z}
@@ -2444,7 +2454,7 @@ function tankTick(o,x,z,dir,rdt,moving){if(TRK.m)TRK.m.material.uniforms.uNow.va
 function tankKick(t){if(!(t>=0)||t>1.2)return[0,0];const r=t<.06?t/.06:Math.max(0,1-(t-.06)/.7);return[.85*r*r,-.075*Math.sin(Math.min(1,t/.9)*Math.PI*2.2)*(1-Math.min(1,t/.9))]}
 const angLerp=(a,b,t)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+d*t};
 const vt=new THREE.Vector3(),mt=new THREE.Matrix4(),mr=new THREE.Matrix4(),mb=new THREE.Matrix4(),mo=new THREE.Matrix4(),qr=new THREE.Quaternion(),XA=new THREE.Vector3(1,0,0),ZA=new THREE.Vector3(0,0,1),mx=new THREE.Matrix4(),qt=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),vp=new THREE.Vector3(),vs=new THREE.Vector3(1,1,1),tc=TEAM.map(c=>new THREE.Color(c));
-function drawUnits(rdt){
+function drawUnits(rdt){decalTick();
   const n={};for(const k of UKEYS)n[k]=0;
   const turn=(p,a)=>{mt.makeTranslation(p[0],p[1],p[2]);mr.makeRotationX(a);mb.makeTranslation(-p[0],-p[1],-p[2]);return mo.copy(mx).multiply(mt).multiply(mr).multiply(mb)};
   // atk: 0..1 through one blow. f: pulled back (-.5) to fully struck (1)
@@ -2528,6 +2538,7 @@ function drawUnits(rdt){
       let tkP=0;if(u.type==='koc'){const aim=u.face!=null&&(u.atk||now()-(u.fireT||0)<3500);let d=(aim?u.face-(u.dir||0):0)-(u.ta||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;u.ta=(u.ta||0)+clamp(d,-rdt*1.5,rdt*1.5);curTA=u.ta;
         const k=tankKick((now()-(u.fireT||-1e6))/1000);curRC=k[0];tkP=k[1]*Math.cos(u.ta);tankTick(u,gx,gz,u.dir||0,rdt,u.moving!==false)}
       curId=u.id;put(u.type,gx,gz,u.from,u.dir||0,u.moving!==false,u.deckY!=null?u.deckY:u.sink!=null?1.1-Math.max(0,u.sink)**1.5*2.2:u.dove!=null?-.45-u.dove*1.5:u.type==='denizalti'&&u.dy<-.5?u.dy:u.emerge>0?unitY(UNITS[u.type],u.x,u.z)-u.emerge*1.3:u.type==='atli'||u.type==='piyade'||u.type==='koc'?hopY(u,gx,gz,rdt):null,tkP,u.atk&&u.type!=='koc'?clamp(1-u.cd/(u.cdM||1.2),0,1):null);
+      if(u.type==='atli')hoofTick(u,gx,gz,u.dir||0,rdt,u.moving!==false);
       if((u.type==='atli'||u.type==='dalgic'||u.type==='denizalti'&&!hid)&&heightAt(u.x,u.z)<.2&&Math.random()<rdt*7){ripple(u.x,u.z,4.5);if(Math.random()<.5)boom(u.x,.3-heightAt(u.x,u.z),u.z,.45,'#eaf7ff')}}
     for(const o of D.remote.values()){curTA=curTA2=0;if(o.sd==null)o.sd=Math.random()*1e3;curId=o.type==='balon'&&o.id!=null?o.id:o.sd;const ox=o.x,oz=o.z;
       // fast things (missiles, bombers) are drawn where they must be by now, not where the last report had them: no lag, no straight-line drift
@@ -2537,7 +2548,7 @@ function drawUnits(rdt){
         else if(o.type==='ucak'){const d0=o.dir||0;for(let k=0;k<2;k++)setTimeout(()=>{const y=(o.y||28)-1.2;ghostBomb(o.x,y,o.z,o.x+Math.sin(o.dir||d0)*12+(Math.random()-.5)*3,o.z+Math.cos(o.dir||d0)*12+(Math.random()-.5)*3)},k*250)}}{const mv=Math.hypot(o.x-ox,o.z-oz);if(mv>(naval(o.type)?.03:.01)){const w=Math.atan2(o.x-ox,o.z-oz);o.dir=o.dir==null?w:angLerp(o.dir,w,Math.min(1,rdt*(naval(o.type)?2.5:12)))}}let tkP=0;if(o.type==='koc'&&!(o.fl&2)){if(o.fl&1){if(now()-(o.fireT||0)>TANK_CD*1000){o.fireT=now()-Math.random()*300;const y0=unitY(UNITS.koc,o.x,o.z),m=tankBlast(o.x,o.z,o.dir||0,y0,camera.position.distanceToSquared(vp.set(o.x,y0,o.z))>260*260);fxAt(ME,o.x,o.z,'gemiTop');const tx=m.x+Math.sin(o.dir||0)*TANK_R*.8,tz=m.z+Math.cos(o.dir||0)*TANK_R*.8;tracer(m.x,m.y,m.z,tx,Math.max(heightAt(tx,tz),0)+2,tz,.07)}}
         const k=tankKick((now()-(o.fireT||-1e6))/1000);curRC=k[0];tkP=k[1];tankTick(o,o.x,o.z,o.dir||0,rdt,!(o.fl&4))}
         const of=num(o.from,D.seat),oh=o.type==='denizalti'&&!subSeen(o.x,o.z,of);if(o.fl&2){o.ft+=rdt;if(naval(o.type)){curTA=0;put(o.type,o.x,o.z,of,o.dir||0,false,-.45-Math.max(0,o.ft-.6)**1.6*.9,Math.min(.55,o.ft*.16));if(o.ft<3&&Math.random()<rdt*2)boom(o.x+(Math.random()-.5)*8,2.5,o.z+(Math.random()-.5)*8,3,'#ff7a2a')}else put(o.type,o.x,o.z,of,o.dir||0,false,Math.max(1,20-13*o.ft*o.ft),o.ft*1.1)}else if(o.type==='fuze'&&o.y!=null){const sp=Math.hypot(o.vx||0,o.vz||0)||UNITS.fuze.sp,pt=-Math.atan2(o.vy||0,sp);put('fuze',o.x,o.z,of,o.dir||0,false,o.y,clamp(pt,-1.3,1.3));const b=Math.sin(o.dir||0),c=Math.cos(o.dir||0);flame(o.x-b*3.2,o.y,o.z-c*3.2,1.6,.12);if(Math.random()<.6)puff(o.x-b*3,o.y,o.z-c*3,1.3,2.2,.88,.3,.25)}
-        else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):o.type==='ucak'&&o.y!=null?o.y:null,o.type==='ucak'?-.06:tkP,o.fl&1&&o.type!=='koc'?(now()/1200+o.sd)%1:null);if((o.type==='atli'||o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
+        else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):o.type==='ucak'&&o.y!=null?o.y:null,o.type==='ucak'?-.06:tkP,o.fl&1&&o.type!=='koc'?(now()/1200+o.sd)%1:null);if(o.type==='atli'&&!(o.fl&2))hoofTick(o,o.x,o.z,o.dir||0,rdt,!(o.fl&4));if((o.type==='atli'||o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
   }
   for(const k of UKEYS)for(const m of IM[k]){const was=m.count;m.count=n[k];m.visible=n[k]>0;if(n[k]||was){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}
   chrFlush();
@@ -2670,7 +2681,7 @@ function drawFx(dt){
   drawArchers(dt);
   for(let i=0;i<KARCH.length;i++){const k=KARCH[i];if(!k)continue;const D=P[i];k.m.visible=!!(D&&D.on&&!D.dead&&D.msState&&csOf(D)[8]<=.5);if(k.m.visible){const sy=D.msState===1?.15+.85*clamp(1-(local(D)?D.msT/MS_T:.5),0,1):1;if(k.m.scale.y!==sy)k.m.scale.y=sy}if(!k.m.visible)continue;if(k.yaw!==k.want){k.yaw=angLerp(k.yaw,k.want,Math.min(1,dt*9));k.m.rotation.y=k.yaw}}
   drawTowers();
-  drawSprites(dt);animPlaza(dt);animProps(dt);WIND.value=now()/1000;drawBirds();
+  drawSprites(dt);animPlaza(dt);animProps(dt);WIND.value=now()/1000;drawBirds();drawWorld(dt);
 }
 const wreck=[];
 // towers of a base simulated on another screen: turn them toward the nearest attacker we can see, so they look alive too
@@ -2687,6 +2698,75 @@ function aimRemote(dt){
 }
     for(const t of D.towers)if(t.rt&&HEAD[t.type])t.yaw=turnTo(t.yaw||0,Math.atan2(-(t.rt.z-t.z),t.rt.x-t.x),HEAD[t.type].rate*dt)}
 }
+// ---------- the world beyond the sea ----------
+// villages in clearings on the far shore: cottages with chimneys that smoke, fields in rows, windmills turning,
+// sheep grazing; and high above the map, clouds drifting by when the view is pulled far out
+const VILL=(()=>{const out=[];for(let i=0;i<10;i++){const a=i/10*6.283+.31;
+  for(let r=255;r<640;r+=5){const x=Math.cos(a)*r,z=Math.sin(a)*r;if(outerD(x,z)<30||landH(x,z)>60||outerSlope(x,z)>.14)continue;let ok=true;
+    for(let k=0;k<10&&ok;k++){const b=k/10*6.283;for(const d of[14,28]){const X=x+Math.cos(b)*d,Z=z+Math.sin(b)*d;if(outerSlope(X,Z)>.24||outerD(X,Z)<14||landH(X,Z)>70){ok=false;break}}}
+    if(ok){out.push({x,z,r:26,seed:i*977+13});break}}}return out})();
+const inVill=(x,z,pad=0)=>{for(const v of VILL)if((x-v.x)**2+(z-v.z)**2<(v.r+pad)**2)return true;return false};
+const WMILLS=[],SHEEP=[],CHIM=[];let SHEEPM=null,CLOUDS=null;
+function fieldTex(kind){const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
+  const C=[['#c9a547','#a8862f','#e0c062'],['#6f9a3a','#557d2c','#86b24a'],['#7a5636','#5e4128','#8c6644'],['#a6b84a','#8a9c38','#c0d060']][kind];
+  g.fillStyle=C[0];g.fillRect(0,0,64,256);for(let y=0;y<256;y+=16){g.fillStyle=C[1];g.fillRect(0,y,64,6);g.fillStyle=C[2];g.fillRect(0,y+9,64,3)}
+  for(let i=0;i<400;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.08})`;g.fillRect(Math.random()*64,Math.random()*256,2,2)}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+function buildVillages(){if(!VILL.length)return;let sd=4242;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  // a cottage: plastered walls, a gabled roof that overhangs, a chimney, a door and two windows (all in one shape, coloured per vertex)
+  const prism=(w,h,d)=>{const g=new THREE.BufferGeometry(),x=w/2,z=d/2,v=[-x,0,-z, x,0,-z, 0,h,-z, -x,0,z, x,0,z, 0,h,z];const i=[0,2,1, 3,4,5, 0,3,5, 0,5,2, 1,2,5, 1,5,4, 0,1,4, 0,4,3];g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(i);const n=g.toNonIndexed();n.computeVertexNormals();return n};
+  const paint=(g,col)=>{const c=new THREE.Color(col),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g.index?g.toNonIndexed():g};
+  const mergeG=list=>{let n=0;for(const g of list)n+=g.attributes.position.count;const P3=new Float32Array(n*3),N3=new Float32Array(n*3),C3=new Float32Array(n*3);let o=0;for(const g of list){P3.set(g.attributes.position.array,o*3);N3.set(g.attributes.normal.array,o*3);C3.set(g.attributes.color.array,o*3);o+=g.attributes.position.count}const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(P3,3));m.setAttribute('normal',new THREE.BufferAttribute(N3,3));m.setAttribute('color',new THREE.BufferAttribute(C3,3));return m};
+  const WALL='#ffffff',house=mergeG([paint(new THREE.BoxGeometry(4,2.8,5.4).translate(0,1.4,0),WALL),paint(new THREE.BoxGeometry(4.3,.35,5.7).translate(0,.17,0),'#7d7368'),
+    paint(prism(4.9,2.3,6.2).translate(0,2.75,0),'#a4452f'),paint(new THREE.BoxGeometry(.7,2,.7).translate(1.1,4.2,-1.4),'#8a7d70'),
+    paint(new THREE.BoxGeometry(1,1.7,.12).translate(0,.85,2.72),'#4a3020'),paint(new THREE.BoxGeometry(.8,.7,.1).translate(-1.3,1.7,2.72),'#3b5a74'),paint(new THREE.BoxGeometry(.8,.7,.1).translate(1.3,1.7,2.72),'#3b5a74'),
+    paint(new THREE.BoxGeometry(.1,.7,.8).translate(2.02,1.7,0),'#3b5a74'),paint(new THREE.BoxGeometry(.1,.7,.8).translate(-2.02,1.7,0),'#3b5a74')]);
+  // the roof colour changes from house to house: a second, roof-only copy is tinted per instance on top of a white-walled base
+  const roofOnly=mergeG([paint(prism(4.92,2.32,6.22).translate(0,2.75,0),'#ffffff')]);
+  const H=[];for(const v of VILL){let tries=0,n=0;const want=7+Math.floor(R()*5),near=[];while(n<want&&tries++<200){const a=R()*6.283,r=4+R()*v.r*.85,x=v.x+Math.cos(a)*r,z=v.z+Math.sin(a)*r;
+      if(outerSlope(x,z)>.2||near.some(q=>Math.hypot(q[0]-x,q[1]-z)<8.5))continue;near.push([x,z]);const yaw=Math.atan2(v.x-x,v.z-z)+(R()-.5)*.7,sc=.85+R()*.35;H.push({x,z,yaw,sc,y:landH(x,z)});n++}
+    v.houses=near.length}
+  const WC=['#efe4cc','#e6d6b4','#f3ead8','#d8c6a2','#e9dcc4','#cdb48c'],RC=['#a4452f','#8e3a28','#7b4a2e','#b0603a','#6d5a46','#b89b5e'];
+  const mW=new THREE.InstancedMesh(house,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),H.length),mR=new THREE.InstancedMesh(roofOnly,new THREE.MeshStandardMaterial({color:'#fff',roughness:.8,flatShading:true}),H.length),cc=new THREE.Color();
+  H.forEach((h,i)=>{vp.set(h.x,h.y-.15,h.z);qt.setFromAxisAngle(UP,h.yaw);vs.setScalar(h.sc);mx.compose(vp,qt,vs);mW.setMatrixAt(i,mx);vs.set(h.sc*1.004,h.sc*1.004,h.sc*1.004);mx.compose(vp,qt,vs);mR.setMatrixAt(i,mx);
+    mW.setColorAt(i,cc.set(WC[Math.floor(R()*WC.length)]));mR.setColorAt(i,cc.set(RC[Math.floor(R()*RC.length)]));const s=Math.sin(h.yaw),c=Math.cos(h.yaw);CHIM.push({x:h.x+(1.1*c-1.4*s)*h.sc,z:h.z+(-1.1*s-1.4*c)*h.sc,y:h.y+5.3*h.sc,t:R()*3})});
+  vs.set(1,1,1);for(const m of[mW,mR]){m.castShadow=m.receiveShadow=true;m.computeBoundingSphere();scene.add(m)}
+  // fields round each village, in rows, laid over the ground
+  const FT=[0,1,2,3].map(fieldTex),FG=[[],[],[],[]];
+  for(const v of VILL){const nf=3+Math.floor(R()*3);for(let f=0;f<nf;f++){const a=R()*6.283,r=v.r+4+R()*10,x=v.x+Math.cos(a)*r,z=v.z+Math.sin(a)*r;if(outerSlope(x,z)>.2||outerD(x,z)<12)continue;
+      const w=12+R()*10,d=9+R()*8,g=new THREE.PlaneGeometry(w,d,6,5).rotateX(-Math.PI/2),pp=g.attributes.position,yaw=a+(R()-.5)*.6,cs=Math.cos(yaw),sn=Math.sin(yaw);
+      for(let i=0;i<pp.count;i++){const lx=pp.getX(i),lz=pp.getZ(i),X=x+lx*cs+lz*sn,Z=z-lx*sn+lz*cs;pp.setXYZ(i,X,landH(X,Z)+.16,Z)}g.computeVertexNormals();
+      const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/12,uv.getY(i)*d/6);
+      FG[Math.floor(R()*4)].push(g.toNonIndexed());
+      for(let k=0;k<3+Math.floor(R()*4);k++)SHEEP.push({hx:x,hz:z,x:x+(R()-.5)*w*.6,z:z+(R()-.5)*d*.6,tx:x,tz:z,a:R()*6.28,w:R()*4,s:.85+R()*.3})}}
+  // all the fields of one crop are one shape: four draw calls for every field in the world
+  FG.forEach((L,k)=>{if(!L.length)return;let n=0;for(const g of L)n+=g.attributes.position.count;const P3=new Float32Array(n*3),N3=new Float32Array(n*3),U2=new Float32Array(n*2);let o=0;
+    for(const g of L){P3.set(g.attributes.position.array,o*3);N3.set(g.attributes.normal.array,o*3);U2.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count;g.dispose()}
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(P3,3));G.setAttribute('normal',new THREE.BufferAttribute(N3,3));G.setAttribute('uv',new THREE.BufferAttribute(U2,2));G.computeBoundingSphere();
+    const m=new THREE.Mesh(G,new THREE.MeshStandardMaterial({map:FT[k],roughness:.95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.receiveShadow=true;scene.add(m)});
+  // windmills in every third village: a stone tower, a cap, four sails that turn in the wind
+  VILL.forEach((v,i)=>{if(i%3)return;const a=R()*6.283,x=v.x+Math.cos(a)*(v.r*.55),z=v.z+Math.sin(a)*(v.r*.55),y=landH(x,z),G=new THREE.Group();G.position.set(x,y-.2,z);
+    const st=new THREE.MeshStandardMaterial({color:'#e8e0cf',roughness:.9}),wd=new THREE.MeshStandardMaterial({color:'#6b4a2c',roughness:.85}),sail=new THREE.MeshStandardMaterial({color:'#f4efe2',roughness:.9,side:THREE.DoubleSide});
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.6,9,10).translate(0,4.5,0),st),cap=new THREE.Mesh(new THREE.ConeGeometry(2.3,2.4,10).translate(0,10.2,0),new THREE.MeshStandardMaterial({color:'#7b4a2e',roughness:.8,flatShading:true}));
+    const door=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.8,.2).translate(0,.9,2.45),wd);G.add(t,cap,door);
+    const hub=new THREE.Group();hub.position.set(0,8.6,2.1);for(let k=0;k<4;k++){const arm=new THREE.Group();arm.rotation.z=k*Math.PI/2;arm.add(new THREE.Mesh(new THREE.BoxGeometry(.22,7.2,.18).translate(0,3.6,0),wd),new THREE.Mesh(new THREE.BoxGeometry(1.5,5.6,.06).translate(.85,4.2,.05),sail));hub.add(arm)}
+    G.add(hub);G.rotation.y=Math.atan2(-x,-z);G.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});scene.add(G);WMILLS.push(hub)});
+  if(SHEEP.length){const body=new THREE.SphereGeometry(.62,10,7).scale(1,.78,1.35).translate(0,.75,0),head=new THREE.SphereGeometry(.28,8,6).scale(1,1.05,1.3).translate(0,.95,.95),legs=[-1,1].flatMap(x=>[-1,1].map(z=>new THREE.CylinderGeometry(.08,.08,.5,5).translate(x*.3,.25,z*.45)));
+    SHEEPM=[new THREE.InstancedMesh(body,new THREE.MeshStandardMaterial({color:'#f2efe6',roughness:1}),SHEEP.length),new THREE.InstancedMesh(head,new THREE.MeshStandardMaterial({color:'#2e2a26',roughness:.9}),SHEEP.length),...legs.map(g=>new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:'#2e2a26'}),SHEEP.length))];
+    for(const m of SHEEPM){m.castShadow=true;m.frustumCulled=false;scene.add(m)}}
+  // clouds: soft white heaps of the smoke sprite, high up, drifting with the wind
+  CLOUDS=spritePool(smokeTex(),small?60:110,false);CLOUDS.c=[];for(let i=0;i<(small?10:18);i++){const n=5+Math.floor(R()*3),cx=(R()-.5)*1700,cz=(R()-.5)*1700,cy=150+R()*40,sz=26+R()*22;for(let k=0;k<n&&CLOUDS.c.length<CLOUDS.cap;k++)CLOUDS.c.push({ox:cx+(R()-.5)*sz*1.8,oz:cz+(R()-.5)*sz*.9,y:cy+(R()-.5)*8,s:sz*(.7+R()*.6),r:R()*6.28})}
+}
+function drawWorld(dt){const T=now()/1000;
+  for(const h of WMILLS)h.rotation.z-=dt*.85;
+  if(SHEEPM){const M=SHEEPM;SHEEP.forEach((q,i)=>{q.w-=dt;if(q.w<=0){if(Math.hypot(q.tx-q.x,q.tz-q.z)<.3){q.tx=q.hx+(Math.random()-.5)*14;q.tz=q.hz+(Math.random()-.5)*10;q.w=3+Math.random()*7}else q.w=0}
+      const d=Math.hypot(q.tx-q.x,q.tz-q.z);let walk=0;if(q.w<=0&&d>.3){const k=Math.min(d,dt*.9);q.x+=(q.tx-q.x)/d*k;q.z+=(q.tz-q.z)/d*k;q.a=angLerp(q.a,Math.atan2(q.tx-q.x,q.tz-q.z),Math.min(1,dt*3));walk=1}
+      const graze=!walk&&Math.sin(T*.7+i)>.2;vp.set(q.x,landH(q.x,q.z)-.05+(walk?Math.abs(Math.sin(T*7+i))*.06:0),q.z);qt.setFromAxisAngle(UP,q.a);if(graze){qr.setFromAxisAngle(XA,.28);qt.multiply(qr)}mx.compose(vp,qt,vs.setScalar(q.s));for(const m of M)m.setMatrixAt(i,mx)});vs.set(1,1,1);for(const m of M){m.count=SHEEP.length;m.instanceMatrix.needsUpdate=true}}
+  // chimney smoke only where it can be seen up close, so the battle's own smoke always has room
+  if(view.d<360){const cx=view.x,cz=view.z,R2=(view.d*1.1+60)**2;for(const c of CHIM){if((c.x-cx)**2+(c.z-cz)**2>R2)continue;c.t-=dt;if(c.t<=0){c.t=1.1+Math.random()*1.2;puff(c.x,c.y,c.z,.9,3.6,.82,1.4,.25)}}}
+  if(CLOUDS){const C=CLOUDS,show=smooth(250,480,view.d);let n=0;if(show>0)for(const q of C.c){let x=((q.ox+T*4.2+900)%1800+1800)%1800-900,z=q.oz;const fade=smooth(160,300,BOX(x,z))*show;if(fade<.02)continue;
+      C.P3.array.set([x,q.y,z],n*3);C.C4.array.set([1,1,1,.55*fade],n*4);C.S2.array.set([q.s,q.r],n*2);n++}
+    C.geo.instanceCount=n;C.P3.needsUpdate=C.C4.needsUpdate=C.S2.needsUpdate=true}}
 // ---------- bridges and the fountain ----------
 // a bridge's two ends are pulled in until they rest on the bank at deck height, so neither end runs into the ground
 function trimSpan(sp){const {a,b}=sp,l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;let ta=0,tb=0;
@@ -3164,7 +3244,9 @@ function mkSettings(){
    ['Lock on','With units picked, tap an enemy soldier, ship or submarine: they go for it. "To muster" pulls them back to heal.'],
    ['Missile','Missile → tap a spot, or tap an enemy unit and it follows it.'],
    ['Ships','Shipyard first, then Ship. Tap your ship and draw where it goes, or tap an enemy to fight it.'],
-   ['Bomber','Runway first, then Plane. Drag the bomb line anywhere over the enemy base and turn it any way; the bombs land on the red dots.']]:[
+   ['Bomber','Runway first, then Plane. Drag the bomb line anywhere over the enemy base and turn it any way; the bombs land on the red dots. A bomber that lands back home returns a third of its price.'],
+   ['Tank','Expensive and slow, but it shells towers, castles and soldiers from range.'],
+   ['Coming home','When a target falls, troops march back to your muster field and wait for orders. They bring no gold.']]:[
    ['Kamera','Bir parmakla kaydır, iki parmakla yakınlaştır. Sağdaki ⟲ ⟳ düğmeleri haritayı döndürür.'],
    ['Savunma','Bir kule seç, sonra kendi toprağına dokun. Kuleye dokunup yükseltebilir ya da silebilirsin.'],
    ['Ordu','Saldırı → asker eğit. Askerler kalenin önündeki bayraklı alanda bekler ve orada iyileşir.'],
@@ -3173,7 +3255,9 @@ function mkSettings(){
    ['Kilitlen','Birlik seçiliyken düşman askerine, gemisine ya da denizaltısına dokun: ona saldırırlar. "Birliğe dön" geri çekip iyileştirir.'],
    ['Füze','Füze → bir yere ya da düşman birliğine dokun; birliğe dokunursan peşinden gider.'],
    ['Gemi','Önce Tersane, sonra Gemi. Gemine dokunup yol çiz ya da bir düşmana dokunup onunla savaştır.'],
-   ['Bombardıman','Önce Pist, sonra Bombardıman. Bomba hattını düşman üssünde istediğin yere sürükle, istediğin yöne çevir; bombalar kırmızı noktalara düşer.']];
+   ['Uçak','Önce Pist, sonra Uçak. Bomba hattını düşman üssünde istediğin yere sürükle, istediğin yöne çevir; bombalar kırmızı noktalara düşer. Uçak sağ salim pistine dönerse fiyatının üçte biri geri gelir.'],
+   ['Tank','Pahalı ve yavaş ama uzaktan top atar: kuleleri, kaleyi ve askerleri vurur.'],
+   ['Dönüş','Hedef düşünce askerler birlik alanına döner ve emir bekler. Para getirmezler.']];
   for(const[h,t]of L){const d=document.createElement('div'),b=document.createElement('b');b.textContent=h+': ';d.append(b,document.createTextNode(t));$('helpT').append(d)}
   $('setP').append($('bSes'));$('bSes').hidden=true}
 // ---------- chat ----------
@@ -3583,7 +3667,7 @@ function frameBody(t){
   if((fno=(fno||0)+1)%15===0)forestLOD();
 }
 let fno=0,lockTipT=0;
-buildGround();buildOuter();buildWater();buildBridges();buildForest();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
+buildGround();buildOuter();buildWater();buildBridges();buildForest();buildVillages();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
 size();mkHud();connect();applyCam(1);if(window.__AC)try{SES.init()}catch(e){}if(TUT)mkTut();if(A.rejoin)restoreMatch(A.rejoin);
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;if(!GFX[gfxMode].sh)sun.castShadow=false;
 // draw every kind of object once, out of sight, so no shader is ever built in the middle of a fight
@@ -3599,4 +3683,4 @@ await (async function warmUp(){
   for(const T of TPL.values())T.dirty=T.mem=true;
 })();
 requestAnimationFrame(frame);
-window.__O={muster,spawn,castlePos,makeIcons,PARTS,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view};
+window.__O={muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view};

@@ -3,15 +3,15 @@
    The empty castles can be taken. The ring closes in from all four edges of the map until one commander is left.
    Each screen runs its own army; the first player also runs the computer armies and the empty castles. */
 import * as THREE from 'three';
-import {HALF,smooth,rng,CASTLES,places,ARENA} from './dunya.js?v=20261130f';
+import {HALF,smooth,rng,CASTLES,places,ARENA} from './dunya.js?v=20261211a';
 const PLACES=places();
-import {FOC,castleFade,S,makeScene,makeGround,updateGround,makeNodes,updateNodes,nodesNear,clearNodes,makeClutter,updateClutter,makeCastles,castleLook,drawChests,makeZone,drawZone,makeFx,chips,drawChips,mapImage,groundAt,placeSun,CW,merge,col} from './sahne.js?v=20261130f';
-import {CHR,loadChr,chrPush,chrFlush,chrTime} from './karakter.js?v=20261130f';
-import {loadHorses} from './at.js?v=20261130f';
-import {_T,makeCannons,shellAdd,craterAdd,fireAdd,fires,cannonsTick,cannonsDraw,explodeFx,smokeAt,sparks} from './top.js?v=20261130f';
-import {makeArena} from './arena.js?v=20261130f';
-import {makeLandmarks} from './yapi.js?v=20261130f';
-import {makeSites,makeSiteMeshes,drawSites,siteVia as viaSite,siteAt as siteAtP,CENTER_R,LVC,addTowerChests} from './hazine.js?v=20261130f';
+import {FOC,castleFade,S,makeScene,makeGround,updateGround,makeNodes,updateNodes,nodesNear,clearNodes,makeClutter,updateClutter,makeCastles,castleLook,drawChests,makeZone,drawZone,makeFx,chips,drawChips,mapImage,groundAt,placeSun,CW,merge,col} from './sahne.js?v=20261211a';
+import {CHR,loadChr,chrPush,chrFlush,chrTime} from './karakter.js?v=20261211a';
+import {loadHorses} from './at.js?v=20261211a';
+import {_T,makeCannons,shellAdd,craterAdd,fireAdd,fires,cannonsTick,cannonsDraw,explodeFx,smokeAt,sparks} from './top.js?v=20261211a';
+import {makeArena} from './arena.js?v=20261211a';
+import {makeLandmarks} from './yapi.js?v=20261211a';
+import {makeSites,makeSiteMeshes,drawSites,siteVia as viaSite,siteAt as siteAtP,CENTER_R,LVC,addTowerChests} from './hazine.js?v=20261211a';
 const V=new URL(import.meta.url).searchParams.get('v')||'1';
 const {SES}=await import('../ses.js?v='+V);
 // no music on the big map: only the sounds of the field, louder the nearer they are
