@@ -4,8 +4,8 @@
    (the ring closes there) and in hidden places. Where they stand and what they hold comes from the match seed,
    so it changes every match and nobody can learn a route by heart. */
 import * as THREE from 'three';
-import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES,ARENA} from './dunya.js?v=20261211a';
-import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261211a';
+import {HALF,height,slope,lakeK,edgeK,wetK,rng,CASTLES,ARENA} from './dunya.js?v=20261211b';
+import {S,groundAt,merge,col,tbox,tcyl,brickTex} from './sahne.js?v=20261211b';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const CENTER_R=360;          // castles this near the middle can't be chosen at the start
 export const LVC=['#a7a7a7','#c4ccd6','#e8eef6','#8fb4ff','#5d8dff','#ffe08a','#ffc23a','#ffa81e','#ff4a3a','#c38cff'];   // level colours 1..10
