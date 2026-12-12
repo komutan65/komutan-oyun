@@ -2,8 +2,8 @@
    tiers of seats climbing behind it, four great gates with towers, banners of every colour on the rim and braziers by the gates.
    The last commanders meet here; the closing ring ends round it. Every wall and tier is solid; the gates are the way in. */
 import * as THREE from 'three';
-import {ARENA} from './dunya.js?v=20261212b';
-import {S,merge,col,tbox,tcyl,brickTex,seeThrough} from './sahne.js?v=20261212b';
+import {ARENA} from './dunya.js?v=20261212c';
+import {S,merge,col,tbox,tcyl,brickTex,seeThrough} from './sahne.js?v=20261212c';
 
 const GATES=[0,Math.PI/2,Math.PI,Math.PI*1.5],GW=5.2;     // half width of each gateway (m)
 const inGate=(a,r)=>GATES.some(g=>{let d=Math.abs(((a-g)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);return d*r<GW});
