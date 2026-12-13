@@ -33,3 +33,4 @@
 #lBack2{background:linear-gradient(#3f9a52,#226b33);border-color:#9df0b4;color:#f2fff4;font-size:19px;animation:lb2 1.4s ease-in-out infinite}
 #lBack2 small{display:block;font:400 13px Georgia,serif;opacity:.9;margin-top:3px}
 @keyframes lb2{50%{box-shadow:0 0 0 6px rgba(157,240,180,.25)}}
+.mcard i.yeni{font:700 11px/1 Georgia,serif;background:#c0392b;color:#fff;padding:3px 6px;border-radius:6px;vertical-align:middle;font-style:normal;margin-left:4px}
