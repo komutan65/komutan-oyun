@@ -11,7 +11,7 @@ const sb=(window.ARENA_TEST&&window.ARENA_TEST.client)||window.supabase.createCl
 let AUTO=null;try{AUTO=JSON.parse(sessionStorage.getItem('cephe_auto')||'null');sessionStorage.removeItem('cephe_auto')}catch(e){}
 let id=AUTO&&typeof AUTO.id==='string'?AUTO.id:Math.random().toString(36).slice(2,12);
 const Q=new URLSearchParams(location.search),invite=Q.get('oda');
-let duel=Q.get('m')==='2',big=Q.get('m')==='big',kara=Q.get('m')==='kara';try{if(!Q.get('m')&&localStorage.getItem('cephe_mod')==='big'){big=true;localStorage.removeItem('cephe_mod')}}catch(e){}
+let duel=Q.get('m')==='2',big=Q.get('m')==='big',kara=false;     // the land war is shelved for now: no card on the menu, no link opens ittry{if(!Q.get('m')&&localStorage.getItem('cephe_mod')==='big'){big=true;localStorage.removeItem('cephe_mod')}}catch(e){}
 // the Big Map is set aside for a later game: it opens only from its own link (?m=big); the Dört Cephe menu shows just the castle war
 if(!big&&$('m20'))$('m20').remove();else if(big&&$('mcK'))$('mcK').style.display='none';
 let ch=null,joinedAt=0,timer=null,started=false,code=null,host=false,lookT=0;
@@ -79,9 +79,9 @@ async function enter(m){
   started=true;clearInterval(timer);
   try{if(ch){await ch.untrack();sb.removeChannel(ch)}}catch(e){}
   onlineAt(m.tutorial?'egitim':'oyun');
-  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:!!m.kara&&!m.duel,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
+  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:false,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261213b')}else{await import('./oyun.js?v=20261213b');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261213c')}else{await import('./oyun.js?v=20261213c');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){
@@ -89,7 +89,7 @@ function join(name){
   try{localStorage.setItem('cephe_name',nick())}catch(e){}
   $('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;
   joinedAt=Date.now();
-  ch=sb.channel('cephe-'+name+'-s68',{config:{broadcast:{self:false},presence:{key:id}}});
+  ch=sb.channel('cephe-'+name+'-s69',{config:{broadcast:{self:false},presence:{key:id}}});
   ch.on('presence',{event:'sync'},draw).on('broadcast',{event:'go'},({payload})=>enter(payload||{}));
   ch.subscribe(s=>{
     if(s==='SUBSCRIBED')ch.track({name:nick(),t:joinedAt,host,duel,big,kara});
