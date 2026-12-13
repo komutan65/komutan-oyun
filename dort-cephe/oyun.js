@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261213a';
-import {loadHorses} from './meydan/at.js?v=20261213a';
+import {SES} from './ses.js?v=20261213b';
+import {loadHorses} from './meydan/at.js?v=20261213b';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
 const A=window.ARENA,EN=window.LANG==='en',TL=(t,e)=>EN?e:t;
@@ -12,7 +12,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=200*2.5,HOARD0=1200,HOARD1=2000,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='67';
+let TRAIN={piyade:2,atli:3,koc:12,balon:6},POP={piyade:1,atli:1,koc:4,balon:2},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='68';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2}}
@@ -52,13 +52,13 @@ const BIOME=[
 ];
 // ---------- map ----------
 const L=KARA?226:160,RIVER=13,ISLE=8,CASTLE=KARA?128:100,WL=1.5;
-if(KARA)UNITS.atli.ad=TL('Süvari','Cavalry');   // WL: how far inland of the river line the water ends
+if(KARA){UNITS.atli.ad=TL('Süvari','Cavalry');UNITS.koc.cost=150;UNITS.ucak.cost=240}   // WL: how far inland of the river line the water ends
 const SX=[-1,1,-1,1],SZ=[-1,-1,1,1];
 // 1v1: two base islands left and right, an empty island between them, and stone bridges over the two channels
 const DUEL=!!(A&&A.duel),DCX=106,DMID=34,DIN=62;
 const DBR=[{a:{x:-70,z:-30},b:{x:-26,z:-30},main:0},{a:{x:-70,z:56},b:{x:-26,z:56}},{a:{x:26,z:30},b:{x:70,z:30},main:1},{a:{x:26,z:-56},b:{x:70,z:-56}}];
 const seatAt=(x,z)=>DUEL?(x>0?1:0):(x>0?1:0)+(z>0?2:0);
-const biomeAt=(x,z)=>DUEL?(Math.abs(x)<DIN-6?0:x>0?1:2):seatAt(x,z);     // 1v1: a snowy base against a desert base, green island between
+const biomeAt=(x,z)=>KARA?0:DUEL?(Math.abs(x)<DIN-6?0:x>0?1:2):seatAt(x,z);     // 1v1: a snowy base against a desert base, green island between
 const castlePos=s=>DUEL?{x:SX[s]*DCX,z:0}:{x:SX[s]*CASTLE,z:SZ[s]*CASTLE};
 const ROADS=[   // every square has its own road, in |x|,|z| coordinates
   [[100,100],[100,58],[58,58],[58,28],[26,26],[13,13],[8,8],[0,0]],
@@ -120,13 +120,19 @@ const heightAt=(x,z)=>baseHeight(x,z)-sunk(x,z);
 let RWF=null;
 // how much of each base's land a spot is: the four lands run into each other along wandering, ragged borders
 function kW(s,x,z){const qx=x+(fbm(NOISE[0],x*.011+3,z*.011+8)-.5)*110,qz=z+(fbm(NOISE[1],x*.011+13,z*.011+2)-.5)*110,wx=SX[s]>0?smooth(-34,34,qx):1-smooth(-34,34,qx),wz=SZ[s]>0?smooth(-34,34,qz):1-smooth(-34,34,qz);return wx*wz}
-function karaH(x,z){let h=0,ws=0;for(let s=0;s<4;s++){const w=kW(s,x,z);if(w<1e-3)continue;const b=BIOME[s],n=fbm(NOISE[s],(x+200)*b.f,(z+200)*b.f);h+=w*((s===1?Math.abs(Math.sin((x+z)*.05+n*4))*1.6:0)+b.amp*n);ws+=w}
+// the land war's ground, inside the battlefield and out to the mountains alike: broad hills and open valleys, a few ridges, each castle on its own knoll
+function karaW(x,z){const n=fbm(HILL,x*.0062+7,z*.0062+3),n2=fbm(HILL,x*.021+3,z*.021+9),n3=fbm(RIDGE,x*.011+1,z*.011+5);
+  let h=6+(n-.47)*26+(n2-.5)*5+Math.max(0,n3-.55)*20;
+  let f=0;for(let s=0;s<4;s++){const c=castlePos(s);f=Math.max(f,smooth(50,24,Math.hypot(x-c.x,z-c.z)))}h=lerp(h,9,f);
+  const d=BOX(x,z)-(L+40);if(d>0){h+=Math.max(0,fbm(HILL,x*.006+7,z*.006+3)*34+fbm(HILL,x*.028+3,z*.028+9)*6-12)*smooth(6,90,d)+ridged(x*.0042+3.1,z*.0042+7.7)*260*smooth(130,430,d)+46*smooth(150,520,d)}
+  return Math.max(h,1)}
+function karaH_old(x,z){let h=0,ws=0;for(let s=0;s<4;s++){const w=kW(s,x,z);if(w<1e-3)continue;const b=BIOME[s],n=fbm(NOISE[s],(x+200)*b.f,(z+200)*b.f);h+=w*((s===1?Math.abs(Math.sin((x+z)*.05+n*4))*1.6:0)+b.amp*n);ws+=w}
   h=h/(ws||1)+(fbm(NOISE[2],x*.009+5,z*.009+9)-.45)*7;const c=castlePos(seatAt(x,z));h*=smooth(4,16,roadDist(x,z))*smooth(10,28,Math.hypot(x-c.x,z-c.z));
   let y=Math.max(.7,1+h);y=lerp(y,1.04,smooth(9,3.6,roadDist(x,z)));y=lerp(y,landH(x,z),smooth(L-26,L+8,BOX(x,z)));
   if(RWF)for(const r of RWF){const dx=x-r.c.x,dz=z-r.c.z;if(dx*dx+dz*dz>1600)continue;const a=Math.abs(dx*r.ux+dz*r.uz),b=Math.abs(-dx*r.uz+dz*r.ux),w=smooth(r.len/2+9,r.len/2+2,a)*smooth(11,6.5,b);if(w>0)y=lerp(y,r.h,w)}
   return y}
 function baseHeight(x,z){
-  if(KARA)return karaH(x,z);
+  if(KARA){let y=karaW(x,z);if(RWF)for(const r of RWF){const dx=x-r.c.x,dz=z-r.c.z;if(dx*dx+dz*dz>1600)continue;const a=Math.abs(dx*r.ux+dz*r.uz),b=Math.abs(-dx*r.uz+dz*r.ux),w=smooth(r.len/2+9,r.len/2+2,a)*smooth(11,6.5,b);if(w>0)y=lerp(y,r.h,w)}return y}
   if(onIsle(x,z))return -3;
   const sh=shoreOf(x,z);if(sh<WL)return -2.8*smooth(WL,WL-8,sh)-1.6*smooth(WL-6,WL-22,sh);    // the bed shelves down gently
   const s=biomeAt(x,z),b=BIOME[s],n=fbm(NOISE[s],(x+200)*b.f,(z+200)*b.f);
@@ -146,7 +152,7 @@ const unitY=(u,x,z)=>u.yol==='ucak'?28:u.yol==='hava'?20:u.yol==='fuze'?34:u.yol
 function hopY(u,x,z,dt){const ty=unitY(UNITS[u.type],x,z);if(u.jy==null||Math.abs(u.jy-ty)>6){u.jy=ty;u.jv=0;return ty}
   const kick=u.type==='atli'?7.5:u.type==='koc'?3:5.5;if(ty>u.jy+.12&&u.jv<=0)u.jv=Math.min(kick,Math.sqrt(2*22*(ty-u.jy+.35)));
   u.jv-=22*dt;u.jy+=u.jv*dt;if(u.jy<ty){u.jy=ty;u.jv=0}return u.jy}
-const deckY=(x,z)=>{const h=heightAt(x,z);return h<1.08&&nearDeck(x,z)?1.08:Math.max(h,.2)};
+const deckY=(x,z)=>{const h=heightAt(x,z);return h<1.08&&nearDeck(x,z)?1.08:Math.max(h,KARA?-30:.2)};
 const flies=U=>U.yol==='hava'||U.yol==='fuze'||U.yol==='ucak';
 const fighter=t=>!flies(UNITS[t])&&UNITS[t].yol!=='deniz';
 // walking routes: land, the fixed bridges, and any bridge players have built
@@ -263,7 +269,7 @@ function bridgeRoad(from,to,A,B){
 }
 // the road through the plaza while it stands; built bridges when they save the walk; otherwise any way over land
 function landRoute(from,to,id=0){
-  if(KARA)return landPath(from,to,id);
+  if(KARA)return karaWay(from,to,id);
   if(DUEL){if(DBR.every(b=>b.main==null||!b.down))return landPath(from,to,id);return nav(castlePos(from),castlePos(to))}
   const c=[];if(!fountainDown&&!spanDown[from]&&!spanDown[to])c.push(landPath(from,to,id));
   for(const b of bridges){const sa=seatAt(b.a.x,b.a.z),sb=seatAt(b.b.x,b.b.z);
@@ -298,7 +304,9 @@ function wallWay(u,D){
   u.path=q;u.s=0;u.end=Math.max(0,q.len-back);u.off=false;u.reS=false;u.lane=0;u.lx=u.lz=0;return true}
 const landPath=(from,to,id)=>DUEL?[...ROAD[from].slice(0,-1),...ROAD[to].slice().reverse()]:[...ROAD[from].slice(0,-1),...plazaArc(from,to,id),...ROAD[to].slice(0,-1).reverse()];
 // riders keep to the rivers when the target is across the map, and swim round the plaza
+function karaWay(from,to,id=0){const a=castlePos(from),b=castlePos(to),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,o=((id%5)-2)*16;return[a,{x:a.x+dx*.5-dz/l*o,z:a.z+dz*.5+dx/l*o},b]}
 function riderPath(from,to,id){
+  if(KARA)return roundPath(karaWay(from,to,id),22);
   const a=castlePos(from),b=castlePos(to);
   if(DUEL){const k=id%2?1:-1;return roundPath([a,{x:a.x*.55,z:44*k},{x:b.x*.55,z:44*k},b],22)}
   if(SX[from]===SX[to]||SZ[from]===SZ[to])return[a,b];
@@ -718,7 +726,10 @@ function fxAt(D,x,z,kind){
 const SEA_PTS=[[.5,.5],[.2,.3],[.8,.3],[.2,.75],[.8,.75],[.5,.15],[.5,.88],[.08,.5],[.92,.5]];
 function seaOnScreen(){let n=0,m=0,dsum=0;for(const[a,b]of SEA_PTS){const p=worldAt(a*innerWidth,b*innerHeight);if(!p)continue;m++;if(shoreOf(p.x,p.z)<WL-1&&!onBridge(p.x,p.z)){n++;dsum+=Math.hypot(p.x-camera.position.x,p.z-camera.position.z)+camera.position.y}}
   if(!n)return 0;return clamp(n/Math.max(m,1)*1.6,0,1)*clamp(1.3-dsum/n/300,.15,1)}
+// the land war: wreckage still burning out in no-man's land, black smoke climbing over the field
+const KFIRE=[];
 function ambience(){
+  if(KARA)for(const f of KFIRE){if(Math.random()<.55){const y=heightAt(f.x,f.z)+.6;puff(f.x+(Math.random()-.5)*1.5,y+1,f.z+(Math.random()-.5)*1.5,2.4,4.5,.16,2.2,.5);if(Math.random()<.6)flame(f.x,y,f.z,1.3,.35)}}
   let horse=0,water=0,swim=0,ship=0,wp=0;
   for(const D of P){
     if(!D.on)continue;
@@ -1497,6 +1508,8 @@ function detailTile(){
 function buildGround(){
   const N=small?260:520,geo=new THREE.PlaneGeometry(L*2+16,L*2+16,N,N);geo.rotateX(-Math.PI/2);
   const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));geo.computeVertexNormals();geo.setAttribute('aDark',new THREE.BufferAttribute(new Float32Array(p.count),1));
+  if(KARA){const uv=geo.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/34,p.getZ(i)/34);geo.setAttribute('aSand',new THREE.BufferAttribute(new Float32Array(p.count),1));geo.setAttribute('aSea',new THREE.BufferAttribute(new Float32Array(p.count),1));
+    const m=new THREE.Mesh(geo,terrainMat());m.receiveShadow=true;scene.add(m);GM={geo,N,W:L*2+16};return}
   const c=paintGround(),map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const mat=new THREE.MeshStandardMaterial({map,roughness:.95,metalness:0,bumpMap:map,bumpScale:small?.5:.9}),dtl=detailTile();
   mat.onBeforeCompile=sh=>{sh.uniforms.dtl={value:dtl};
@@ -1519,7 +1532,7 @@ function buildOuter(){                 // one seamless sheet from the sea floor 
   const N=small?220:380,E=1150,geo=new THREE.PlaneGeometry(2,2,N,N).rotateX(-Math.PI/2),p=geo.attributes.position,uv=geo.attributes.uv,sa=new Float32Array(p.count),se=new Float32Array(p.count);
   const warp=u=>Math.sign(u)*E*Math.pow(Math.abs(u),1.6);
   for(let i=0;i<p.count;i++){const x=warp(p.getX(i)),z=warp(p.getZ(i)),d=outerD(x,z);p.setXYZ(i,x,KARA?outerH(x,z):landH(x,z),z);uv.setXY(i,x/34,z/34);sa[i]=KARA?0:1-smooth(4,14,d);se[i]=!KARA&&d<0?1:0}
-  geo.setAttribute('aSand',new THREE.BufferAttribute(sa,1));geo.setAttribute('aSea',new THREE.BufferAttribute(se,1));geo.computeVertexNormals();geo.computeBoundingSphere();
+  geo.setAttribute('aSand',new THREE.BufferAttribute(sa,1));geo.setAttribute('aSea',new THREE.BufferAttribute(se,1));geo.setAttribute('aDark',new THREE.BufferAttribute(new Float32Array(p.count),1));geo.computeVertexNormals();geo.computeBoundingSphere();
   const m=new THREE.Mesh(geo,terrainMat());m.position.y=-.02;m.receiveShadow=true;scene.add(m);
 }
 function buildWater(){
@@ -1579,7 +1592,8 @@ const FDENS=new THREE.DataTexture(new Float32Array(256*256),256,256,THREE.RedFor
 // the land beyond the sea: a beach, rolling hills, then a ring of rocky mountains with snow on the peaks
 function ridged(x,z){let a=0,s=.55,f=1,w=1;for(let i=0;i<4;i++){const n=1-Math.abs(RIDGE(x*f+i*17.3,z*f+i*9.1)*2-1);a+=n*n*s*w;w=clamp(n*1.4,0,1);s*=.5;f*=2.07}return a}
 function landH(x,z){
-  const d=outerD(x,z);if(d<0)return KARA?1.1:Math.max(-7,d*.6);
+  if(KARA)return karaW(x,z);
+  const d=outerD(x,z);if(d<0)return Math.max(-7,d*.6);
   const hill=Math.max(0,fbm(HILL,x*.006+7,z*.006+3)*34+fbm(HILL,x*.028+3,z*.028+9)*6-12);
   const bump=(fbm(HILL,x*.03+11,z*.03+5)-.5)*2.2*smooth(4,24,d);
   const mt=ridged(x*.0042+3.1,z*.0042+7.7)*260*smooth(130,430,d)+46*smooth(150,520,d);
@@ -1591,10 +1605,10 @@ function terrainMat(){
   if(TERRM)return TERRM;
   const gt=grassTex(),m=new THREE.MeshStandardMaterial({map:gt,bumpMap:gt,bumpScale:.8,roughness:1});
   m.onBeforeCompile=sh=>{sh.uniforms.fd={value:FDENS};sh.uniforms.uT=WIND;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aSand,aSea;varying vec3 vW,vWN;varying float vSand,vSea;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);vSand=aSand;vSea=aSea;');
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aSand,aSea,aDark;varying vec3 vW,vWN;varying float vSand,vSea,vDark;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);vSand=aSand;vSea=aSea;vDark=aDark;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-uniform sampler2D fd;uniform float uT;varying vec3 vW,vWN;varying float vSand,vSea;
+uniform sampler2D fd;uniform float uT;varying vec3 vW,vWN;varying float vSand,vSea,vDark;
 float th(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y);}
 float tf(vec2 p){return tn(p)*.55+tn(p*2.07+3.1)*.28+tn(p*4.3+7.7)*.17;}`)
@@ -1616,6 +1630,8 @@ float tf(vec2 p){return tn(p)*.55+tn(p*2.07+3.1)*.28+tn(p*4.3+7.7)*.17;}`)
  c=mix(c,vec3(.82,.85,.9)*(.9+.1*n3),sm);
  float dn=texture2D(fd,(vW.xz+1000.)/2000.).r;c*=mix(vec3(1.),vec3(.5,.52,.42),smoothstep(.05,.9,dn)*(1.-clamp(rm,0.,1.)));
  vec3 sand=vec3(.69,.57,.33)*(.9+.2*n3);c=mix(c,sand,vSand);c*=mix(1.,.6,vSea);
+ ${KARA?`{float sc=smoothstep(.58,.74,tf(q*.016+9.))*(1.-smoothstep(${L-30}.,${L+10}.,max(abs(q.x),abs(q.y))));c=mix(c,c*vec3(.5,.43,.34)+vec3(.02,.015,.01),sc*.55);}`:''}
+ c=mix(c,c*vec3(.2,.16,.13)+vec3(.05,.035,.02),vDark);
  diffuseColor.rgb=c;}`)};
   TERRM=m;return m;
 }
@@ -1691,7 +1707,7 @@ function buildForest(){
   for(const K of KIND){K.mats=K.parts.map(([g,c,leafy,needle])=>leafy?TG.mat(c,needle):new THREE.MeshStandardMaterial({color:c,roughness:.93}));K.cap=Math.ceil(N*K.n);K.k=0;K.tiles=[...Array(TS*TS)].map(()=>({m:[],c:[]}))}
   let tries=0,done=0;const HS=new Map(),hk=(i,j)=>i*4099+j;     // spatial hash: no two trees grow into each other
   while(done<N&&tries<N*12){tries++;
-    const x=(R()-.5)*REACH*2,z=(R()-.5)*REACH*2;if(outerD(x,z)<10||inVill(x,z,30))continue;{const hh=landH(x,z),sl=outerSlope(x,z);if(hh>105+R()*25||sl>.42+R()*.12)continue}
+    const x=(R()-.5)*REACH*2,z=(R()-.5)*REACH*2;if(outerD(x,z)<10||inVill(x,z,30))continue;if(KARA&&R()>smooth(10,130,outerD(x,z)))continue;{const hh=landH(x,z),sl=outerSlope(x,z);if(hh>105+R()*25||sl>.42+R()*.12)continue}
     const g=fbm(grove,x*.007+40,z*.007+40);if(R()>smooth(.22,.5,g)*.9+.1)continue;          // groves and clearings
     const r=R();let K=KIND[KIND.length-1],acc=0;for(const q of KIND){acc+=q.n;if(r<acc){K=q;break}}if(K.k>=K.cap)continue;
     const sc=.75+R()*.75*(.6+g),fm=R();let ax=1,ay=1,tr=1,tg=1,tb=1;
@@ -3242,7 +3258,7 @@ function driveThreat(D,u,dt){const Y=UNITS[u.type].yol,uy=u.type==='ucak'?u.alt:
     for(const t of E.towers){const T=TOWERS[t.type];if(!T||T.duvar||(t.bt>0&&!t.up)||(t.mesh&&t.mesh.sy<1))continue;
       if(u.type==='gemi'?!T.gemi:Y==='ucak'?!T.ucak:Y==='hava'?!T.hava:!T.yer)continue;
       const r=u.type==='gemi'?shipR(t):T.menzil+(t.lvl-1)*3,d=Math.hypot(u.x-t.x,u.z-t.z);if(d>r)continue;
-      t.dcd=(t.dcd||0)-dt;if(t.dcd>0)continue;t.dcd=1/T.hiz;const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
+      t.dcd=(t.dcd||0)-dt;t.yaw=turnTo(t.yaw||0,Math.atan2(-(u.z-t.z),u.x-t.x),(HEAD[t.type]?HEAD[t.type].rate:6)*dt);t.rt={x:u.x,z:u.z};if(t.dcd>0)continue;t.dcd=1/T.hiz;t.kick=t.type==='ok'?.25:.4;const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
       if(t.type==='top'){const dur=.35+d/55;shell(null,t.x,gy,t.z,u.x,u.z,dur,.4+d*.07,'top',(x,z)=>{if(Math.hypot(u.x-x,u.z-z)<5)u.hp-=dmg;explode(x,z,1.1)},u.type==='gemi'?.6:null)}
       else{tracer(t.x,gy,t.z,u.x,uy,u.z,.08);u.hp-=dmg;fxAt(ME,t.x,t.z,t.type==='hava'?'flak':'okcu');fxAt(ME,u.x,u.z,t.type==='ok'?'okcu':'flak');if(t.type!=='ok')boom(u.x,uy,u.z,1.2,'#ffb060')}}
     if(local(E))continue;     // soldiers on a screen run here already fight the driven unit themselves
@@ -3499,7 +3515,7 @@ function towerInfo(t){
   ring.visible=!T.duvar;ring.position.set(t.x,heightAt(t.x,t.z)+.4,t.z);ring.scale.setScalar(Math.max(2.5,r));ring.material.color.set(t.owner===ME.seat?'#fff':'#ff8a6a');
   ring2.visible=!!T.gemi;if(T.gemi){ring2.position.set(t.x,heightAt(t.x,t.z)+.45,t.z);ring2.scale.setScalar(shipR(t))}
   tip(T.duvar?`${T.ad} · ${TL('Dayanıklılık','Toughness')} ${maxHp(t)}`:`${T.ad} ${TL('Sv','Lv')}${t.lvl} · ${TL('Menzil','Range')} ${r} · ${TL('Hasar','Damage')} ${Math.round(T.dmg*(1+.6*(t.lvl-1)))}${T.gemi?' · '+TL('Gemilere','Ships')+' '+shipR(t)+TL(' (mavi halka)',' (blue ring)'):''}`)}
-function syncCmd(){syncDrive();const n=SEL.length;$('cmdBar').hidden=!n||ME.dead||laneTo!=null||!$('rallyP').hidden;if(n)$('cmdTxt').textContent=innerWidth<620?(EN?`${n} picked · draw or tap`:`${n} seçili · çiz ya da dokun`):EN?`${n} selected · drag a path or tap a spot (enemy = attack, empty = wait)`:`${n} birlik seçili · yol çiz ya da bir yere dokun (düşman = saldır, boş yer = bekle)`}
+function syncCmd(){syncDrive();const n=SEL.length,pl=n===1&&ME.units.some(u=>u.id===SEL[0]&&u.type==='ucak');$('cmdBar').hidden=!n||pl||ME.dead||laneTo!=null||!$('rallyP').hidden;if(n)$('cmdTxt').textContent=innerWidth<620?(EN?`${n} picked · draw or tap`:`${n} seçili · çiz ya da dokun`):EN?`${n} selected · drag a path or tap a spot (enemy = attack, empty = wait)`:`${n} birlik seçili · yol çiz ya da bir yere dokun (düşman = saldır, boş yer = bekle)`}
 function endBox(b){
   if(b.del){const x0=Math.min(b.x0,b.x1)-12,x1=Math.max(b.x0,b.x1)+12,y0=Math.min(b.y0,b.y1)-12,y1=Math.max(b.y0,b.y1)+12;let n=0;
     for(const t of ME.towers){if(t.del)continue;const q=scrOf(t.x,heightAt(t.x,t.z)+1.5,t.z);if(q&&q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1){demolish(ME,t);n++}}
@@ -3580,7 +3596,7 @@ function tap(sx,sy){
   if(aim==='alan'){const q=rallyNear(ME.seat,p.x,p.z);if(q){moveRally(ME.seat,q.x,q.z);setAim(null);tip(TL('Birlik alanı taşındı','Muster field moved'))}else tip(TL('Burası kendi bölgende değil ya da çok uzak: kendi adanda boş bir yere dokun','That is not on your land or too far: tap an open spot on your own island'));return}
   if(!build){const c=unitAtScreen(sx,sy);
     if(c&&SEL.length&&!allied(c.from,ME.seat)&&c.type!=='isci'){lockOrder(c);return}   // picked units go for the enemy tapped
-    if(c&&!(SEL.length&&c.from!==ME.seat)){if(c.from===ME.seat&&CMDABLE.has(c.type)){SEL=[c.id];selSeen.clear();selSeen.set(c.id,now());syncCmd()}pick(null);unitInfo(c);return}
+    if(c&&!(SEL.length&&c.from!==ME.seat)){if(c.from===ME.seat&&(CMDABLE.has(c.type)||c.type==='ucak'&&c.sim===ME.seat)){SEL=[c.id];selSeen.clear();selSeen.set(c.id,now());syncCmd()}pick(null);unitInfo(c);return}
     if(SEL.length){clearTimeout(tapT);const q=clampV(p);tapT=setTimeout(()=>order([q],[sx,sy]),320);return}}
   for(const D of P)if(D.on&&D!==ME&&!D.dead&&!build){const c=castlePos(D.seat);if(Math.hypot(p.x-c.x,p.z-c.z)<16){setTarget(D.seat);return}}
   if(!build){const c=castlePos(ME.seat);if(Math.hypot(p.x-c.x,p.z-c.z)<CH*1.45){pick(null);castleSel=!wasC;$('csel').hidden=!castleSel;return}}
@@ -3891,11 +3907,11 @@ function drawHud(){
   {const b=$('bPist'),h=!RWY[ME.seat]?TL('Pist<small>alan yok</small>','Runway<small>no site</small>'):ME.rwState===2?(ME.rwFix?(EN?`Runway<small>repair ${Math.round(rwHpOf(ME)/RW_HP*100)}%</small>`:`Pist<small>onarım %${Math.round(rwHpOf(ME)/RW_HP*100)}</small>`):rwHpOf(ME)<RW_HP?(EN?`Repair<small>${rwBad(ME)?'broken · ':''}${rwCost(ME)}<i class="au"></i></small>`:`Pist onar<small>${rwBad(ME)?'bozuk · ':''}${rwCost(ME)}<i class="au"></i></small>`):TL('Pist<small>hazır</small>','Runway<small>ready</small>')):ME.rwState===1?(EN?`Runway<small>${Math.ceil(ME.rwT)} s</small>`:`Pist<small>${Math.ceil(ME.rwT)} sn</small>`):(EN?`Runway<small>${RUNWAY_COST}<i class="au"></i></small>`:`Pist<small>${RUNWAY_COST}<i class="au"></i></small>`);setLbl(b,h);b.disabled=ME.dead||!RWY[ME.seat]||(!ME.rwState&&ME.money<RUNWAY_COST)}
   for(const b of $('gAtk').querySelectorAll('button'))b.disabled=ME.dead||(!!b.dataset.k&&ME.money<UNITS[b.dataset.k].cost&&!(b.dataset.k==='ucak'&&parked(ME)))||((b.dataset.k==='denizalti'||b.dataset.k==='gemi')&&!!ME.yard)||(b.dataset.k==='ucak'&&!!ME.hg&&!parked(ME));
   for(const k of['denizalti','gemi','ucak']){const b=$('gAtk').querySelector(`[data-k=${k}]`);if(!b)continue;const U=UNITS[k],n=U.kisa||U.ad;
-    const h=k!=='ucak'&&ME.ysState!==2?(EN?`${n}<small>shipyard first</small>`:`${n}<small>önce tersane</small>`):(k==='gemi'||k==='denizalti')&&!ME.yard&&fleet(ME.seat,k)>=MAX_SHIPS?(EN?`${n}<small>${MAX_SHIPS} at sea</small>`:`${n}<small>${MAX_SHIPS} tane var</small>`):k==='ucak'?(rwBad(ME)?(EN?`${n}<small>runway broken</small>`:`${n}<small>pist bozuk</small>`):ME.rwState===2&&parked(ME)?(EN?`${n}<small>ready · ${Math.round(parked(ME).hp/UNITS.ucak.hp*100)}%</small>`:`${n}<small>hazır · %${Math.round(parked(ME).hp/UNITS.ucak.hp*100)}</small>`):ME.rwState===2?ME.hg?(EN?`${n}<small>${Math.ceil(ME.hg.t)} s</small>`:`${n}<small>${Math.ceil(ME.hg.t)} sn</small>`):(EN?`${n}<small>${U.cost}<i class="au"></i></small>`:`${n}<small>${U.cost}<i class="au"></i></small>`):(EN?`${n}<small>runway first</small>`:`${n}<small>önce pist</small>`)):ME.yard&&ME.yard.type===k?(EN?`${n}<small>${Math.ceil(ME.yard.t)} s</small>`:`${n}<small>${Math.ceil(ME.yard.t)} sn</small>`):ME.yard?(EN?`${n}<small>yard busy</small>`:`${n}<small>tersane dolu</small>`):(EN?`${n}<small>${U.cost}<i class="au"></i></small>`:`${n}<small>${U.cost}<i class="au"></i></small>`);{let s=h.replace(/^[^<]*<small>/,'').replace(/<\/small>$/,'');const pr=`${U.cost}<i class="au"></i>`;if(s.startsWith(pr))s=s.slice(pr.length).replace(/^ · /,'');setLbl(b,`${n}<small class="pr">${pr}</small>`+(s?`<small class="st">${s}</small>`:''))}}     // the price always has its own line, whatever else the button says
+    const h=k!=='ucak'&&ME.ysState!==2?(EN?`${n}<small>shipyard first</small>`:`${n}<small>önce tersane</small>`):(k==='gemi'||k==='denizalti')&&!ME.yard&&fleet(ME.seat,k)>=MAX_SHIPS?(EN?`${n}<small>${MAX_SHIPS} at sea</small>`:`${n}<small>${MAX_SHIPS} tane var</small>`):k==='ucak'?(rwBad(ME)?(EN?`${n}<small>runway broken</small>`:`${n}<small>pist bozuk</small>`):ME.rwState===2&&parked(ME)?(EN?`${n}<small>ready · ${Math.round(parked(ME).hp/UNITS.ucak.hp*100)}%</small>`:`${n}<small>hazır · %${Math.round(parked(ME).hp/UNITS.ucak.hp*100)}</small>`):ME.rwState===2?ME.hg?(EN?`${n}<small>${Math.ceil(ME.hg.t)} s</small>`:`${n}<small>${Math.ceil(ME.hg.t)} sn</small>`):(EN?`${n}<small>${U.cost}<i class="au"></i></small>`:`${n}<small>${U.cost}<i class="au"></i></small>`):(EN?`${n}<small>runway first</small>`:`${n}<small>önce pist</small>`)):ME.yard&&ME.yard.type===k?(EN?`${n}<small>${Math.ceil(ME.yard.t)} s</small>`:`${n}<small>${Math.ceil(ME.yard.t)} sn</small>`):ME.yard?(EN?`${n}<small>yard busy</small>`:`${n}<small>tersane dolu</small>`):(EN?`${n}<small>${U.cost}<i class="au"></i></small>`:`${n}<small>${U.cost}<i class="au"></i></small>`);{let s=h.replace(/^[^<]*<small>/,'').replace(/<\/small>$/,'');const pr=`${U.cost}<i class="au"></i>`;if(s.startsWith(pr))s=s.slice(pr.length).replace(/^ · /,'');setLbl(b,`${n}<small class="pr">${pr}</small>`)}}     // the price always has its own line, whatever else the button says
   {const pop=popOf(ME.seat);for(const k in POP){const b=$('gAtk').querySelector(`[data-k=${k}]`);if(!b)continue;const U=UNITS[k],n=U.kisa||U.ad.split(' ').pop(),q=TQ.filter(x=>x===k).length;
      const h=q?(TQ[0]===k?(EN?`${n}<small>${q} · ${Math.ceil(tqT)} s</small>`:`${n}<small>${q} · ${Math.ceil(tqT)} sn</small>`):(EN?`${n}<small>${q} queued</small>`:`${n}<small>${q} sırada</small>`)):pop+POP[k]>POP_CAP?(EN?`${n}<small>army full</small>`:`${n}<small>ordu dolu</small>`):(EN?`${n}<small>${U.cost}<i class="au"></i></small>`:`${n}<small>${U.cost}<i class="au"></i></small>`);
      setLbl(b,h);if(pop+POP[k]>POP_CAP)b.disabled=true}
-   {const b=$('gAtk').querySelector('[data-k=fuze]');if(b){const st=ME.msState!==2?TL('önce füze sist.','launcher first'):ME.fcd>0?(EN?`${Math.ceil(ME.fcd)} s`:`${Math.ceil(ME.fcd)} sn`):'';setLbl(b,`${TL('Füze','Missile')}<small class="pr">${UNITS.fuze.cost}<i class="au"></i></small>`+(st?`<small class="st">${st}</small>`:''));if(ME.fcd>0)b.disabled=true}}
+   {const b=$('gAtk').querySelector('[data-k=fuze]');if(b){const st=ME.msState!==2?TL('önce füze sist.','launcher first'):ME.fcd>0?(EN?`${Math.ceil(ME.fcd)} s`:`${Math.ceil(ME.fcd)} sn`):'';setLbl(b,`${TL('Füze','Missile')}<small class="pr">${UNITS.fuze.cost}<i class="au"></i></small>`);if(ME.fcd>0)b.disabled=true}}
    {const b=$('bBirlik'),R=atRally();let n=0;for(const k in R)n+=R[k].length;const h=EN?`Army<small>${n} ready · ${pop}/${POP_CAP}</small>`:`Ordu<small>${n} hazır · ${pop}/${POP_CAP}</small>`;setLbl(b,h);b.disabled=ME.dead}
    drawRally();if(TUT)$('tutP').style.bottom=($('bar').offsetHeight+18)+'px'}
   {const a=$('bAlly'),al=target!=null&&allied(ME.seat,target)&&target!==ME.seat;setLbl(a,al?TL('İttifakı boz<small>seçili</small>','Break alliance<small>selected</small>'):TL('İttifak<small>teklif et</small>','Alliance<small>offer</small>'));a.disabled=ME.dead||target==null;$('bJoin').disabled=ME.dead||!ALLY[ME.seat].some(Boolean)}
@@ -4153,8 +4169,8 @@ function frameBody(t){
 }
 let fno=0,lockTipT=0;
 buildGround();buildOuter();if(!KARA){buildWater();buildBridges()}
-if(KARA){let sd=(A.seed>>>0)||12345;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;let n=0;for(let t=0;t<600&&n<46;t++){const x=(R()*2-1)*(L-30),z=(R()*2-1)*(L-30);if(roadDist(x,z)<9||P.some((D,s)=>Math.hypot(x-castlePos(s).x,z-castlePos(s).z)<52)||RWY.some(r=>r&&Math.hypot(x-r.c.x,z-r.c.z)<40)||RALLY.some(r=>Math.hypot(x-r.x,z-r.z)<20))continue;try{crater(x,z,2.2+R()*3.4,true)}catch(e){}n++}}buildForest();buildVillages();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
-size();mkHud();mkDrive();connect();applyCam(1);if(window.__AC)try{SES.init()}catch(e){}if(TUT)mkTut();if(A.rejoin)restoreMatch(A.rejoin);
+if(KARA){let sd=(A.seed>>>0)||12345;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;let n=0;for(let t=0;t<600&&n<46;t++){const x=(R()*2-1)*(L-30),z=(R()*2-1)*(L-30);if(roadDist(x,z)<9||P.some((D,s)=>Math.hypot(x-castlePos(s).x,z-castlePos(s).z)<52)||RWY.some(r=>r&&Math.hypot(x-r.c.x,z-r.c.z)<40)||RALLY.some(r=>Math.hypot(x-r.x,z-r.z)<20))continue;try{crater(x,z,2.2+R()*3.4,true)}catch(e){}if(n<8)KFIRE.push({x,z});n++}}buildForest();buildVillages();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
+size();mkHud();mkDrive();connect();applyCam(1);if(window.__AC)try{SES.init()}catch(e){}if(TUT)mkTut();if(A.rejoin)restoreMatch(A.rejoin);else if(KARA)for(const D of P){if(!D.on||!local(D)||!RWY[D.seat])continue;D.rwState=2;D.rwHp=RW_HP;clearRunway(D.seat);parkPlane(D);try{muster(D,'koc')}catch(e){}markBuilt(D)}
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;if(!GFX[gfxMode].sh)sun.castShadow=false;
 // draw every kind of object once, out of sight, so no shader is ever built in the middle of a fight
 // shaders are compiled in the background before the first picture: one huge first frame can make a phone's GPU give up
