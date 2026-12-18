@@ -1,0 +1,55 @@
+{
+  "name": "dort-cephe",
+  "productName": "Dört Cephe",
+  "version": "1.0.0",
+  "description": "Dört Cephe: dört oyunculu çevrimiçi savaş oyunu",
+  "author": "komutan65",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "hazirla": "node hazirla.js",
+    "pc": "node hazirla.js && electron-builder --win --publish never",
+    "pc-dene": "node hazirla.js && electron ."
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@supabase/supabase-js": "2.45.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "io.github.komutan65.dortcephe",
+    "productName": "Dört Cephe",
+    "directories": {
+      "output": "cikti"
+    },
+    "files": [
+      "electron/**",
+      "www/**",
+      "package.json"
+    ],
+    "icon": "simge.png",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "simge.png"
+    },
+    "nsis": {
+      "artifactName": "DortCephe-Kurulum.${ext}",
+      "oneClick": true,
+      "shortcutName": "Dört Cephe"
+    },
+    "portable": {
+      "artifactName": "DortCephe-Tasinabilir.${ext}"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.komutan65.dortcephe",
+  "appName": "Dört Cephe",
+  "webDir": "www",
+  "backgroundColor": "#0d1a26",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}
