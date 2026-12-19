@@ -35,10 +35,8 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
     if(this.boss&&i%8===0){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(75,t);o.frequency.exponentialRampToValueAtTime(34,t+0.9);o.connect(g);g.connect(this.mus);this.env(g,t,0.005,0.55,0,1.3);o.start(t);o.stop(t+1.5)}},
   ok(k,gap,opt){const c=this.ctx;if(!c||c.state!=='running'||(opt&&!this.ayar[opt]))return false;if(this.lc!==c){this.lc=c;this.last={}}const n=c.currentTime;     // a fresh sound engine (after the background) counts its time from zero again: old marks would mute every effect for minutes
     if(n-(this.last[k]||0)<gap)return false;this.last[k]=n;return true},
-  // every sound is made here in code, except two real recordings: sword clashes and horse hooves (0 A.D. by Wildfire Games, CC BY-SA 3.0, see ses/LISANS-0AD.txt);
-  // the made-up versions play until the recordings have loaded, then step aside
+  // every sound is made here in code: no recordings are loaded
   bake(){const c=this.ctx,R=c.sampleRate,B=this.B={};
-    {const base=new URL('./ses/',import.meta.url),F={kilic:['kilic0','kilic1','kilic2','kilic3'],nal:['nal0','nal1','nal2','nal3']},got={};for(const k in F)for(const n of F[k])fetch(new URL(n+'.mp3',base)).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(a=>new Promise((ok,no)=>c.decodeAudioData(a,ok,no))).then(b=>{(got[k]=got[k]||[]).push(b);B[k]=got[k]}).catch(()=>{})}
     const mk=(sec,fn)=>{const n=Math.floor(sec*R),b=c.createBuffer(1,n,R),d=b.getChannelData(0);fn(d,n);let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(d[i]));if(m>0)for(let i=0;i<n;i++)d[i]/=m*1.05;return b};
     const lp=(d,a)=>{let y=0;for(let i=0;i<d.length;i++){y+=a*(d[i]-y);d[i]=y}},hp=(d,a)=>{let x0=0,y=0;for(let i=0;i<d.length;i++){const x=d[i];y=a*(y+x-x0);x0=x;d[i]=y}};
     const nz=()=>Math.random()*2-1,env=(t,a,dcy)=>t<a?t/a:Math.exp(-(t-a)/dcy);
@@ -131,11 +129,22 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
     let o=s;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;s.connect(f);o=f}o.connect(g);o=g;
     if(c.createStereoPanner&&pan){const p=c.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));g.connect(p);o=p}o.connect(this.sfx);s.start();return true},
   hit(t,type,f0,f1,peak,dur,q=1){const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.noise;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);s.connect(f);f.connect(g);g.connect(this.sfx);this.env(g,t,.004,peak,0,dur);s.start(t,Math.random()*.6);s.stop(t+dur+.05)},
-  okcu(v=1,p=0){if(this.ok('o',.09,'okcu')&&!this.play('ok',.7*v,p))this.hit(this.ctx.currentTime,'bandpass',2400,700,.3*v,.2,1.5)},
+  // marksmen on the towers and the castle walls: a sharp rifle crack
+  okcu(v=1,p=0){if(this.ok('o',.09,'okcu')&&!this.play('tufek',.5*v,p,1.05+Math.random()*.15,5200))this.hit(this.ctx.currentTime,'highpass',3200,900,.45*v,.09)},
+  // a machine gun: a quick rattle of four rounds
+  mg(v=1,p=0){if(!this.ok('mg',.28,'okcu'))return;for(let i=0;i<4;i++)setTimeout(()=>{try{if(!this.play('tufek',.34*v,p,1.25+Math.random()*.1,4200))this.hit(this.ctx.currentTime,'highpass',2800,900,.35*v,.06)}catch(e){}},i*72)},
+  // a drone's motors: a high thin buzz that rises and falls a little
+  dron(v=1,p=0){if(!this.ok('dr',.7,'okcu'))return;const t=this.ctx.currentTime;this.tone(t,190+Math.random()*20,175,.07*v,.7,'sawtooth');this.tone(t,385,360,.04*v,.7,'square')},
+  // a drone going off: a sharp blast with a crack on top
+  dronVur(v=1,p=0){if(!this.ok('dv',.12,'bomba'))return;const t=this.ctx.currentTime;this.tone(t,130,40,.9*v,.35);this.hit(t,'highpass',4200,900,.5*v,.1);this.play('patla',.75*v,p,1.25,3400)},
+  // the raider's engine: a deep drone with a whine of the fans over it
+  motor(v=1,p=0){if(!this.ok('mt',1.1,'atli'))return;const t=this.ctx.currentTime;this.tone(t,62,58,.16*v,1.1,'sawtooth');this.hit(t,'bandpass',900,1100,.12*v,1.1,4)},
   tufek(v=1,p=0){if(this.ok('g',.07,'okcu')&&!this.play('tufek',.32*v,p))this.hit(this.ctx.currentTime,'highpass',3000,800,.4*v,.1)},
   cekic(v=1,p=0){if(this.ok('ck',.09,'okcu'))this.play('cekic',.7*v,p,.9+Math.random()*.25)},
   iscik(v=1,p=0){if(this.ok('ik',.12,'okcu'))this.play('iscik',.42*v,p,.8+Math.random()*.2)},
   demir(v=1,p=0){if(this.ok('dm',.1,'okcu'))this.play('demir',.62*v,p,.92+Math.random()*.2)},
+  // a blow that lands: a short heavy thud with a crack of splintering on top (walls, poles, trees knocked over)
+  darbe(v=1,p=0){if(!this.ok('db',.09,'okcu'))return;const t=this.ctx.currentTime;this.tone(t,120,55,.55*v,.16);this.hit(t,'bandpass',1400,600,.35*v,.09,2.5)},
   kilic(v=1,p=0){if(this.ok('k',.09,'okcu')&&!this.play('kilic',.5*v,p,.88+Math.random()*.25))this.hit(this.ctx.currentTime,'bandpass',3500,2500,.2*v,.12,4)},
   top(v=1,p=0){if(this.ok('t',.16,'bomba')&&!this.play('tufek',.95*v,p,.48,1600))this.hit(this.ctx.currentTime,'lowpass',900,120,1.1*v,.32)},
   flak(v=1,p=0){if(this.ok('f',.12,'bomba')&&!this.play('tufek',.4*v,p,.75,3000))this.hit(this.ctx.currentTime,'lowpass',1500,200,.6*v,.15)},
@@ -173,8 +182,8 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
   gemiVur(v=1,p=0){if(!this.ok('gv',.14,'bomba'))return;const t=this.ctx.currentTime;this.tone(t,110,34,1.05*v,.5);this.hit(t,'highpass',3500,900,.4*v,.08);this.play('patla',.8*v,p,1.05,3200)},
   bomba(v=1,p=0){if(!this.ok('b',.14,'bomba'))return;{const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(30,t+.45);o.connect(g);g.connect(this.sfx);this.env(g,t,.004,.75*v,0,.5);o.start(t);o.stop(t+.6)}if(this.play('patla',.95*v,p))return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(34,t+.5);o.connect(g);g.connect(this.sfx);this.env(g,t,.005,1.3*v,0,.6);o.start(t);o.stop(t+.7);this.hit(t,'lowpass',2200,160,1.2*v,.55)},
   dalga(v=1,p=0){if(this.ok('d',.4,'su'))this.play('dalga',.45*v,p)},
-  kisne(v=1,p=0){if(this.ok('ks',5,'atli'))this.play('kisne',.5*v,p,.95+Math.random()*.1)},
-  atli(v=1){if(!this.ok('a',1.5,'atli'))return;if(Math.random()<.1)this.kisne(v);if(!this.play('nal',.62*v)){const t=this.ctx.currentTime;[0,.1,.19,.27].forEach((d,i)=>this.hit(t+d,'bandpass',i%2?520:380,180,.55*v,.06,3))}},
+  kisne(){},
+  atli(v=1,p=0){this.motor(v,p)},
   // a body swimming: the bigger it is, the deeper and louder the slosh
   yuz(v=1,p=0,big=0){if(this.ok('yz',big?.5:.4,'su'))this.play('yuz',(.32+.25*big)*v,p,big?.72+Math.random()*.1:1.05+Math.random()*.15)},
   // something falling into water; size 0 (an arrow) to 1 (a cannonball, a balloon)
@@ -182,7 +191,7 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
   // a blast in water: a muffled boom, the column of water going up and crashing back down
   suBomba(v=1,p=0){if(!this.ok('sb',.15,'bomba'))return;const t=this.ctx.currentTime;this.tone(t,70,26,.9*v,.7);this.play('patla',.7*v,p,.7,700);this.play('cup',.8*v,p,.55);
     setTimeout(()=>{try{this.play('su',.9*v,p,.7);this.play('dalga',.5*v,p,1.4)}catch(e){}},380)},
-  kisne2(v=1,p=0){if(this.ok('ks',4,'atli')&&!this.play('kisne2',.55*v,p,.94+Math.random()*.12))this.kisne(v,p)},
+  kisne2(){},
   su(v=1){if(!this.ok('s',1.3,'su'))return;if(!this.play('yuz',.35*v,0,.9+Math.random()*.2)&&!this.play('su',.3*v,0,1.15,1100)){const t=this.ctx.currentTime,r=Math.random();this.hit(t,'lowpass',520+r*260,150,.22*v,.45,.6)}},
   para(){if(!this.ok('p',.06))return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(1320,t);o.frequency.setValueAtTime(1760,t+.06);o.connect(g);g.connect(this.sfx);this.env(g,t,.003,.22,.05,.16);o.start(t);o.stop(t+.3)}
 };
