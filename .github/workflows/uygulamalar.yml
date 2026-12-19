@@ -42,8 +42,21 @@ jobs:
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
       - run: npx cap sync android
-      - run: ./gradlew assembleDebug bundleRelease --no-daemon
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('uygulama/package-lock.json') }}
+      # Maven Central sometimes answers "too many requests": wait and try again rather than fail the build
+      - name: Android derleme
         working-directory: uygulama/android
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assembleDebug bundleRelease --no-daemon && exit 0
+            echo "deneme $i olmadı, bekleniyor"; sleep 60
+          done
+          exit 1
       - run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk DortCephe.apk
           cp android/app/build/outputs/bundle/release/app-release.aab DortCephe-GooglePlay-imzasiz.aab
@@ -98,6 +111,7 @@ jobs:
 
   yayinla:
     needs: [android, pc]
+    if: ${{ always() && (needs.android.result == 'success' || needs.pc.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
