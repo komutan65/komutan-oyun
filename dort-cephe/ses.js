@@ -134,11 +134,18 @@ export const SES={ctx:null,int:.2,last:{},ayar:{muzik:saved.muzik!==false,okcu:s
   // a machine gun: a quick rattle of four rounds
   mg(v=1,p=0){if(!this.ok('mg',.28,'okcu'))return;for(let i=0;i<4;i++)setTimeout(()=>{try{if(!this.play('tufek',.34*v,p,1.25+Math.random()*.1,4200))this.hit(this.ctx.currentTime,'highpass',2800,900,.35*v,.06)}catch(e){}},i*72)},
   // a drone's motors: a high thin buzz that rises and falls a little
-  dron(v=1,p=0){if(!this.ok('dr',.7,'okcu'))return;const t=this.ctx.currentTime;this.tone(t,190+Math.random()*20,175,.07*v,.7,'sawtooth');this.tone(t,385,360,.04*v,.7,'square')},
+  // a steady engine sound held by a gain that is kept up while the unit is heard, and fades out a moment after it stops
+  hum(id,v,opt,build){const c=this.ctx;if(!c||c.state!=='running'||(opt&&!this.ayar[opt]))return;this.H=this.H||{};let n=this.H[id];if(!n||n.c!==c){const g=c.createGain();g.gain.value=0;g.connect(this.sfx);build(c,g);n=this.H[id]={g,c}}
+    const t=c.currentTime;n.g.gain.cancelScheduledValues(t);n.g.gain.setTargetAtTime(Math.max(0,v),t,.12);n.g.gain.setTargetAtTime(0,t+.45,.25)},
+  // a drone's motors: a soft high buzz, kept low so it never drowns the battle
+  dron(v=1,p=0){this.hum('dron',.022*v,'okcu',(c,g)=>{const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;f.connect(g);for(const[fr,ty,a]of[[208,'sawtooth',.7],[214,'sawtooth',.5],[416,'triangle',.4]]){const o=c.createOscillator(),og=c.createGain();o.type=ty;o.frequency.value=fr;og.gain.value=a;o.connect(og);og.connect(f);const l=c.createOscillator(),lg=c.createGain();l.frequency.value=3+Math.random()*2;lg.gain.value=fr*.02;l.connect(lg);lg.connect(o.frequency);l.start();o.start()}})},
   // a drone going off: a sharp blast with a crack on top
   dronVur(v=1,p=0){if(!this.ok('dv',.12,'bomba'))return;const t=this.ctx.currentTime;this.tone(t,130,40,.9*v,.35);this.hit(t,'highpass',4200,900,.5*v,.1);this.play('patla',.75*v,p,1.25,3400)},
   // the raider's engine: a deep drone with a whine of the fans over it
-  motor(v=1,p=0){if(!this.ok('mt',1.1,'atli'))return;const t=this.ctx.currentTime;this.tone(t,62,58,.16*v,1.1,'sawtooth');this.hit(t,'bandpass',900,1100,.12*v,1.1,4)},
+  motor(v=1,p=0){this.hum('motor',.11*v,'atli',(c,g)=>{const n=c.createBufferSource();n.buffer=this.noise;n.loop=true;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=620;bp.Q.value=.9;const ng=c.createGain();ng.gain.value=.9;n.connect(bp);bp.connect(ng);ng.connect(g);n.start();     // the hovercraft: the rush of its two ducted fans, a low turbine hum, a faint whine on top
+    const lf=c.createOscillator(),lg=c.createGain();lf.frequency.value=.7;lg.gain.value=120;lf.connect(lg);lg.connect(bp.frequency);lf.start();
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.connect(g);for(const[fr,ty,a]of[[96,'triangle',.5],[144,'sine',.3]]){const o=c.createOscillator(),og=c.createGain();o.type=ty;o.frequency.value=fr;og.gain.value=a;o.connect(og);og.connect(lp);o.start()}
+    const w=c.createOscillator(),wg=c.createGain();w.frequency.value=1720;wg.gain.value=.035;w.connect(wg);wg.connect(g);w.start()})},
   tufek(v=1,p=0){if(this.ok('g',.07,'okcu')&&!this.play('tufek',.32*v,p))this.hit(this.ctx.currentTime,'highpass',3000,800,.4*v,.1)},
   cekic(v=1,p=0){if(this.ok('ck',.09,'okcu'))this.play('cekic',.7*v,p,.9+Math.random()*.25)},
   iscik(v=1,p=0){if(this.ok('ik',.12,'okcu'))this.play('iscik',.42*v,p,.8+Math.random()*.2)},
