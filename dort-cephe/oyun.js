@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261220b';
+import {SES} from './ses.js?v=20261221a';
 import {loadHorses} from './meydan/at.js?v=20261213c';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
@@ -12,7 +12,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=1000,HOARD0=1200,HOARD1=2000,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='74';
+let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='75';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2,drone:.2}}
@@ -151,7 +151,7 @@ function baseHeight(x,z){
 }
 const bridges=[];
 // a unit on a bridge keeps between its parapets: its own half-width inside the deck edge, so nothing pokes through the stone
-const BRHW={koc:2,atli:1.7,isci:.55};
+const BRHW={koc:2.25,atli:1.95,isci:.6,dalgic:.6,piyade:.6};
 function brClamp(u){const list=DUEL?DBR:bridges;if(!list||!list.length)return;for(const b of list){if(b.down&&DUEL)continue;const dx=b.b.x-b.a.x,dz=b.b.z-b.a.z,L2=dx*dx+dz*dz,t=((u.x-b.a.x)*dx+(u.z-b.a.z)*dz)/L2;if(t<.01||t>.99)continue;const L=Math.sqrt(L2),nx=-dz/L,nz=dx/L,o=(u.x-b.a.x)*nx+(u.z-b.a.z)*nz;if(Math.abs(o)>BRW+1)continue;
   const lim=BRW-(BRHW[u.type]??.7);if(Math.abs(o)>lim){const c=clamp(Math.sign(o)*lim-o,-.35,.35);u.x+=nx*c;u.z+=nz*c}return}}
 const segD=(x,z,b)=>{const dx=b.b.x-b.a.x,dz=b.b.z-b.a.z,t=clamp(((x-b.a.x)*dx+(z-b.a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-b.a.x-dx*t,z-b.a.z-dz*t)};
@@ -285,7 +285,7 @@ const AID=80;
 // It is the only gold that keeps coming, and it has to be held by force
 const MID={x:0,z:0,r:DUEL?21:21},MID_RATE=6;
 let midOwn=-1,midAcc=0,midCnt=[0,0,0,0];
-const midOn=()=>!TUT&&!KARA&&(DUEL||!fountainDown);
+const midOn=()=>!KARA&&(DUEL||!fountainDown);
 const inMid=(x,z)=>Math.hypot(x-MID.x,z-MID.z)<MID.r;
 function midCount(){const c=[0,0,0,0];if(!midOn())return c;
   for(const D of P){if(!D.on)continue;
@@ -380,7 +380,8 @@ function runwayOf(s){
     for(let k=-28;k<=28&&ok;k+=4)for(const w of[-5,0,5]){const x=cx+ux*k-uz*w,z=cz+uz*k+ux*w;
       if(seatAt(x,z)!==s||shoreOf(x,z)<WL+4||roadDist(x,z)<7.5||Math.hypot(x-c.x,z-c.z)<(DUEL?30:17)||Math.hypot(x-dk.x,z-dk.z)<15||Math.max(Math.abs(x),Math.abs(z))>L-4){ok=false;break}
       const h=baseHeight(x,z);lo=Math.min(lo,h);hi=Math.max(hi,h)}
-    if(!ok)continue;const v=-(DUEL?Math.abs(Math.hypot(cx-c.x,cz-c.z)-58):Math.hypot(cx-c.x,cz-c.z))*.6-(hi-lo)*9;if(v>bv){bv=v;best={c:{x:cx,z:cz},ux,uz}}}
+    if(!ok)continue;const sa=shoreOf(cx-ux*26,cz-uz*26),sb=shoreOf(cx+ux*26,cz+uz*26),sm=shoreOf(cx,cz);     // every island lays its airstrip the same way: along its coast, a little inland, parallel to the shore, on level ground
+    const v=-(DUEL?Math.abs(Math.hypot(cx-c.x,cz-c.z)-58)*.6:Math.hypot(cx-c.x,cz-c.z)*.12+Math.abs(sm-(WL+11))*2.2+Math.abs(sa-sb)*1.6)-(hi-lo)*9;if(v>bv){bv=v;best={c:{x:cx,z:cz},ux,uz}}}
   if(!best)return null;const{c:m,ux,uz}=best,len=54;
   let a={x:m.x-ux*len/2,z:m.z-uz*len/2},b={x:m.x+ux*len/2,z:m.z+uz*len/2};
   if(Math.hypot(b.x-c.x,b.z-c.z)<Math.hypot(a.x-c.x,a.z-c.z))[a,b]=[b,a];
@@ -471,8 +472,18 @@ function sendWorker(u,t){
   const a=(u.id%5)*1.256+(u.slot||0)*Math.PI,r=t.type==='duvar'?2.4:3.1,spot=t.job?t.spot(u.slot||0):{x:t.x+Math.cos(a)*r,z:t.z+Math.sin(a)*r};
   u.site=t.job||t.id;u.wst=null;u.wk=false;u.jx=spot.fx;u.jz=spot.fz;u.path=polyPath(nav({x:u.x,z:u.z},spot)||[{x:u.x,z:u.z},spot]);u.s=0;u.end=u.path.len;u.home=false;u.atk=false;
 }
+// a step on the keep roof: round the silo collar and the stair-head, never through them, and never over the parapet
+function roofStep(D,u,sx,sz){const c=castlePos(D.seat),a=CANG[D.seat],ca=Math.cos(a),sa=Math.sin(a);let x=u.x+sx,z=u.z+sz;
+  let lx=(x-c.x)*ca+(z-c.z)*sa,lz=-(x-c.x)*sa+(z-c.z)*ca;const L=K_IN-.55;lx=clamp(lx,-L,L);lz=clamp(lz,-L,L);
+  {const dx=lx-.5,dz=lz-.5,d=Math.hypot(dx,dz),m=2.65;if(d<m){const k=m/(d||.01);lx=.5+dx*k;lz=.5+dz*k}}
+  {const hx=-K_IN+1.5,hz=-K_IN+1.4,ex=1.3+.4,ez=1.2+.4;if(Math.abs(lx-hx)<ex&&Math.abs(lz-hz)<ez){if(ex-Math.abs(lx-hx)<ez-Math.abs(lz-hz))lx=hx+Math.sign(lx-hx)*ex;else lz=hz+Math.sign(lz-hz)*ez}}
+  u.x=c.x+lx*ca-lz*sa;u.z=c.z+lx*sa+lz*ca}
 function workerTick(D,u,dt,home){
-  if(u.roof&&(u.site!=='ms'||D.msState!==1)){u.roof=0;u.x=u.rx0;u.z=u.rz0;u.deckY=null;u.hide=0}     // down the stairs and out of the keep again
+  // done on the roof: back to the stair-head door, in (the door opens for him), down the stairs and out of the keep again
+  if(u.roof&&(u.site!=='ms'||D.msState!==1)){const c=castlePos(D.seat),a=CANG[D.seat],d={x:c.x+(-K_IN+1.5)*Math.cos(a)-(-K_IN+3.3)*Math.sin(a),z:c.z+(-K_IN+1.5)*Math.sin(a)+(-K_IN+3.3)*Math.cos(a)},dx=d.x-u.x,dz=d.z-u.z,dd=Math.hypot(dx,dz);
+    if(u.roof===1&&dd>.35){const st=Math.min(dd,UNITS.isci.sp*.5*dt);roofStep(D,u,dx/dd*st,dz/dd*st);u.moving=true;u.atk=false;u.face=Math.atan2(dx,dz);return}
+    if(u.roof===1){u.roof=2;u.roofT=.9;D.roofDoorT=now()}if(u.roofT>0){u.roofT-=dt;u.hide=1;u.moving=false;return}
+    u.roof=0;u.x=u.rx0;u.z=u.rz0;u.deckY=null;u.hide=0}
   if(u.foe&&Math.hypot(u.foe.x-u.x,u.foe.z-u.z)<3.2)u.fk=true;
   const t=u.site==null?null:typeof u.site==='string'?jobOf(D,u.site):D.towers.find(o=>o.id===u.site);
   if(u.site!=null&&(!t||!(t.bt>0))){u.site=null;u.deckY=null;hire(D);if(u.site==null){u.home=true;const gq=gateNear(D.seat,u.x,u.z),st=u.bE&&Math.hypot(u.bE.x-u.x,u.bE.z-u.z)<70?u.bE:null;     // bridge builders walk back over their own bridge first
@@ -482,10 +493,10 @@ function workerTick(D,u,dt,home){
   // bridge builders walk out along the deck they have laid, always working at its far end
   // the launcher is built up on the keep roof: in through the keep, up the stairs, out of the little stair-head door, and to work beside the rails
   if(u.site==='ms'&&D.msState===1){const c=castlePos(D.seat),a=CANG[D.seat],W=(lx,lz)=>({x:c.x+lx*Math.cos(a)-lz*Math.sin(a),z:c.z+lx*Math.sin(a)+lz*Math.cos(a)}),ry=heightAt(c.x,c.z)+KH+.2;
-    if(!u.roof){u.roof=1;u.rx0=u.x;u.rz0=u.z;u.roofT=1.2;const d=W(-K_IN+1.5,-K_IN+3.05);u.x=d.x;u.z=d.z}
-    u.deckY=ry;if(u.roofT>0){u.roofT-=dt;u.hide=1;u.moving=false;u.atk=false;return}u.hide=0;
-    const sp=[[2.7,-.8],[-1.2,2.6],[2.6,2.4]][(u.slot||0)%3],q=W(sp[0],sp[1]),dx=q.x-u.x,dz=q.z-u.z,dd=Math.hypot(dx,dz);
-    if(dd>.3){const st=Math.min(dd,UNITS.isci.sp*.5*dt);u.x+=dx/dd*st;u.z+=dz/dd*st;u.moving=true;u.atk=false;u.face=Math.atan2(dx,dz);return}
+    if(!u.roof){u.roof=1;u.rx0=u.x;u.rz0=u.z;u.roofT=1.2;const d=W(-K_IN+1.5,-K_IN+3.3);u.x=d.x;u.z=d.z}
+    u.deckY=ry;if(u.roofT>0){u.roofT-=dt;u.hide=1;u.moving=false;u.atk=false;if(u.roofT<=.5)D.roofDoorT=now();return}u.hide=0;
+    const sp=[[3.4,-1.3],[-2.2,3.5],[3.3,3.2]][(u.slot||0)%3],q=W(sp[0],sp[1]),dx=q.x-u.x,dz=q.z-u.z,dd=Math.hypot(dx,dz);
+    if(dd>.3){const st=Math.min(dd,UNITS.isci.sp*.5*dt);roofStep(D,u,dx/dd*st,dz/dd*st);u.moving=true;u.atk=false;u.face=Math.atan2(dx,dz);return}
     const lc=W(.5,.5);u.jx=lc.x;u.jz=lc.z}
   else if(!u.roof)u.deckY=null;
   // one of the shipwrights fetches timber and plate from the shed: in at the door, a moment inside, back out to the hull
@@ -587,6 +598,13 @@ function coastCross(from,pts){let wet=null;
       if(!land){wet={x,z,i};continue}if(wet&&!allied(seatAt(x,z),from)&&homeLand(x,z))return{W:wet,L:{x,z}}}}return null}
 function setRoute(u,D,pts){
   const eOrig=pts[pts.length-1];     // what the player picked: the submarine sails only to the shore, but its divers go on to this
+  // a submarine given no route of its own (just a target) does not land in front of the enemy's bridge: it sails round to a quiet stretch of the
+  // enemy island's coast, beside or behind the castle, away from the way it came, and puts its frogmen ashore there
+  if(u.type==='denizalti'&&pts.length<=2){const S=seatAt(eOrig.x,eOrig.z);if(S!==u.from&&!allied(S,u.from)&&P[S]){const c=castlePos(S),h=castlePos(u.from),back=Math.atan2(c.z-h.z,c.x-h.x);let best=null,bv=-1e9;
+    for(let k=0;k<24;k++){const a=k/24*Math.PI*2;let r=CH+8,land=null;for(;r<120;r+=2){const x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;if(shoreOf(x,z)<WL-1){land={x:c.x+Math.cos(a)*(r+7),z:c.z+Math.sin(a)*(r+7),r};break}}
+      if(!land||seatAt(land.x,land.z)!==S&&Math.hypot(land.x-c.x,land.z-c.z)>110)continue;let da=Math.abs(((a-back)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);const v=(Math.PI-da)*14-land.r*.35-(roadDist(c.x+Math.cos(a)*(land.r-6),c.z+Math.sin(a)*(land.r-6))<14?60:0)-(Math.abs(land.x)<RC+14||Math.abs(land.z)<RC+14?40:0);
+      if(v>bv){bv=v;best=land}}
+    if(best)pts=[best,{x:c.x+(best.x-c.x)*.35,z:c.z+(best.z-c.z)*.35}]}}
   let cc=null;if(u.type==='denizalti'){cc=coastCross(u.from,[{x:u.x,z:u.z},...pts]);if(cc)pts=[...pts.slice(0,Math.max(0,cc.W.i)),{x:cc.W.x,z:cc.W.z}]}     // sail to the spot where the line meets the shore, not past it
   const U=UNITS[u.type],cur={x:u.x,z:u.z},e=u.type==='denizalti'&&eOrig?eOrig:pts[pts.length-1];let p;
   if(naval(u.type))p=roundPath(seaRoute([cur,...pts],u.type==='denizalti'),u.type==='denizalti'?10:18);
@@ -673,6 +691,16 @@ function applyCmd(D,ids,pts,by,rally,lock,lockAt){
     if(local(P[S]))spawn(P[S],u.type,by,o);else say('send',{to:S,from:by,type:u.type,o})}
 }
 // balloons drift apart a little every moment, softly, instead of being shoved in jumps (which made them swap places)
+// drones never melt into one another: a little spacing all round, and each one keeps to its own height band
+function droneSep(D,dt){const B=[];for(const u of D.units)if(u.type==='drone'&&u.fall==null&&!u.done&&!u.drive)B.push(u);if(B.length<2)return;const f=Math.min(1,dt*4);
+  for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j];let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);const dy=(b.alt??0)-(a.alt??0);if(Math.abs(dy)>2.2||d>=2.6)continue;if(d<.05){const q=(a.id*2.39)%6.28;dx=Math.cos(q)*.05;dz=Math.sin(q)*.05;d=.05}
+    const k=(2.6-d)/d*.5*f;a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k}}
+// how high something flying has to be to clear what stands below: the castle walls and keep, towers, trees, the shipyard sheds
+const CLRC=new Map();let clrT=0;
+function clearAt(x,z){if(now()-clrT>6000){CLRC.clear();clrT=now()}const cx=Math.floor(x/4),cz=Math.floor(z/4),key=cx*10007+cz;let v=CLRC.get(key);if(v!=null)return v;v=-1e9;const X=cx*4+2,Z=cz*4+2;
+  for(const o of obstacles()){if(o.sea)continue;if(o.cs!=null){const c=castlePos(o.cs),a=CANG[o.cs],dx=X-c.x,dz=Z-c.z,m=Math.max(Math.abs(dx*Math.cos(a)+dz*Math.sin(a)),Math.abs(-dx*Math.sin(a)+dz*Math.cos(a)));if(m<CH+4)v=Math.max(v,heightAt(c.x,c.z)+(m<K_IN+3?KH:8))}
+    else{const r=(o.tree?(o.cr||2.5):o.r||1)+3;if(Math.abs(X-o.x)>r||Math.abs(Z-o.z)>r)continue;v=Math.max(v,heightAt(o.x,o.z)+(o.h||4))}}
+  CLRC.set(key,v);return v}
 function balloonSep(D,dt){const B=[];for(const u of D.units)if(u.type==='balon'&&u.fall==null&&!u.done)B.push(u);if(B.length<2)return;const f=Math.min(1,dt*3);
   for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j];let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<.05){const q=(a.id*2.39)%6.28;dx=Math.cos(q)*.05;dz=Math.sin(q)*.05;d=.05}if(d>=8.2)continue;const k=(8.2-d)/d*(d<5?.5:.3)*f;
     a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;a.lx=clamp(a.lx-dx*k,-5,5);a.lz=clamp(a.lz-dz*k,-5,5);b.lx=clamp(b.lx+dx*k,-5,5);b.lz=clamp(b.lz+dz*k,-5,5)}}
@@ -975,9 +1003,9 @@ function mapRecv(L){if(!Array.isArray(L))return;mapRx=true;try{for(const q of L.
   if(k>=0){const p=PROPS[k];if(p&&p.alive)breakProp(p,x,z)}else if(k===-1){if(MIDV&&!MIDV.down)midPoleKnock({x:MID.x,z:MID.z})}
   else if(k===-2){for(const O of P){const SG=SITES[O.seat]&&SITES[O.seat].rallyG;if(!SG||!SG.userData.poles)continue;for(const fg of SG.userData.poles)if(fg&&!fg.userData.down&&Math.hypot(fg.position.x-x,fg.position.z-z)<.5)poleSmash(fg,fg.position.x,fg.position.z)}}
   else if(k===-3){for(const g of LOGS){if(g.flat||now()-g.t<300)continue;const dx=x-g.x,dz=z-g.z,a=dx*g.ux+dz*g.uz;if(a<-1||a>g.len+1||Math.hypot(dx-g.ux*clamp(a,0,g.len),dz-g.uz*clamp(a,0,g.len))>g.r+1)continue;logCrush({x,z});break}}}}finally{mapRx=false}}
-function logCrush(u){for(let i=LOGS.length-1;i>=0;i--){const g=LOGS[i];if(now()-g.t<700)continue;const dx=u.x-g.x,dz=u.z-g.z,a=dx*g.ux+dz*g.uz;if(a<-2.6||a>g.len+2.6)continue;const px=dx-g.ux*clamp(a,0,g.len),pz=dz-g.uz*clamp(a,0,g.len);if(Math.hypot(px,pz)>g.r+2)continue;
+function logCrush(u,force){for(let i=LOGS.length-1;i>=0;i--){const g=LOGS[i];if(!force&&now()-g.t<700)continue;const dx=u.x-g.x,dz=u.z-g.z,a=dx*g.ux+dz*g.uz;if(a<-3||a>g.len+4)continue;const px=dx-g.ux*clamp(a,0,g.len),pz=dz-g.uz*clamp(a,0,g.len);if(Math.hypot(px,pz)>g.r+2.6)continue;
   if(g.flat)continue;g.flat=true;if(!mapRx)MAPQ.push([-3,Math.round(cxL(g,a)*10),Math.round(czL(g,a)*10)]);g.r*=.4;const cx=g.x+g.ux*clamp(a,0,g.len),cz=g.z+g.uz*clamp(a,0,g.len),cy=heightAt(cx,cz)+.4;burst(cx,cy,cz,14,['#6b4a2c','#8a6440','#4a3220','#c9a878'],6,1.3,.22);burst(cx,cy+.6,cz,8,['#3f6d2e','#5f9440','#2d5223'],4,1,.2);fxAt(ME,cx,cz,'vur');
-  if(g.f)felledFlat(g.f);OBST=null}}     // the trunk is not taken away: the tracks crush it flat and split it, and it stays there
+  if(g.f){felledHide(g.f);treeDebris(g,g.f.p)}LOGS.splice(i,1);OBST=null}}     // the tracks smash the trunk and crown to pieces: split log ends and a litter of branches and leaves stay on the ground for good
 // ---------- kamikaze drones ----------
 // a drone flies low and fast in a straight line at whatever it was sent for, drops into a dive over it and blows up with it.
 // Guns that can shoot at the sky (marksmen, flak, rockets, the castle's own marksmen) can bring it down on the way in
@@ -1009,16 +1037,18 @@ function droneTick(D,u,dt,home){const U=UNITS.drone;u.atk=false;
   if(u.from===D.seat&&u.lock==null&&!u.ftgt&&u.s>=u.end-.5&&(u.hunt=(u.hunt||0)-dt)<=0){u.hunt=.5;let best=null,bd=30;
     for(const o of D.units){if(o.done||o.hp<=0||o.fall!=null||o.ret||o.type==='isci'||o.dove!=null||o.emerge>0||allied(o.from,u.from)||flies(UNITS[o.type])||o.type==='denizalti')continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(d<bd){bd=d;best=o}}
     if(best){u.lock=best.id;u.lockK=best.type;u.hold=true}}
-  const T=droneAim(D,u,home);let tx,tz,ty;
+  let T=droneAim(D,u,home);let tx,tz,ty;
+  if(T&&u.s<u.end-1.5&&Math.hypot(T.x-u.x,T.z-u.z)>16)T=null;     // a drawn line is flown to its end before the attack run
+  const clr=Math.max(clearAt(u.x,u.z),clearAt(u.x+Math.sin(u.dir||0)*4,u.z+Math.cos(u.dir||0)*4))+1.8+(u.id%3)*.7;
   if(T){tx=T.x;tz=T.z;const d=Math.hypot(tx-u.x,tz-u.z),cruise=Math.max(gy,Math.max(heightAt(tx,tz),0))+DRONE_ALT;
-    ty=T.air?Math.max(T.y,gy+2):d>14?cruise:lerp(T.y,cruise,Math.max(0,(d-1)/13));     // the last stretch is a dive (straight at it, for something in the air)
+    ty=T.air?Math.max(T.y,gy+2):d>14?Math.max(cruise,clr):lerp(T.y,Math.max(cruise,clr),Math.max(0,(d-1)/13));     // the last stretch is a dive (straight at it, for something in the air)
     const st=U.sp*(d<14?1.25:1)*dt,dd=Math.hypot(tx-u.x,tz-u.z,(ty-u.alt)*.6)||1;
     if(d<(T.hr||1.4)&&Math.abs(u.alt-T.y)<(T.air?T.hr+.8:2.2)){if(T.air){shotAir=u.alt;try{shotHurt(D,u.from,'drone',u.x,u.z)}finally{shotAir=null}}droneHit(D,u,u.x,u.z,u.alt);return}
     u.x+=(tx-u.x)/dd*Math.min(st,d);u.z+=(tz-u.z)/dd*Math.min(st,d);u.alt+=clamp(ty-u.alt,-dt*U.sp*.9,dt*9);u.dv=d<14;u.moving=true;u.face=Math.atan2(tx-u.x,tz-u.z);
     if(T.castle&&Math.hypot(home.x-u.x,home.z-u.z)<CH+.5&&u.alt<heightAt(home.x,home.z)+KH+.5){droneHit(D,u,u.x,u.z,u.alt);return}
     if(T.tw&&Math.hypot(T.tw.x-u.x,T.tw.z-u.z)<2.4&&u.alt<heightAt(T.tw.x,T.tw.z)+(T.tw.top||5)+.5){droneHit(D,u,u.x,u.z,u.alt);return}}
   else{u.dv=false;
-    if(u.s<u.end){u.s=Math.min(u.end,u.s+U.sp*dt);const p=pointOn(u.path,u.s);u.x=p.x;u.z=p.z;u.moving=true;const want=Math.max(gy,0)+DRONE_ALT;u.alt+=clamp(want-u.alt,-dt*6,dt*7)}
+    if(u.s<u.end){const climb=u.alt<clr-.5;u.s=Math.min(u.end,u.s+U.sp*dt*(climb?.35:1));const p=pointOn(u.path,u.s);u.dir=Math.atan2(p.x-u.x,p.z-u.z);u.x=p.x;u.z=p.z;u.moving=true;const want=Math.max(Math.max(gy,0)+DRONE_ALT,clr+(u.id%3)*.7);u.alt+=clamp(want-u.alt,-dt*6,dt*9)}
     else{u.moving=false;const R=RALLY[u.from],atR=R&&u.from===D.seat&&Math.hypot(R.x-u.x,R.z-u.z)<24,want=gy+(atR?5.4+(u.id%3)*.6:6)+Math.sin(now()/700+u.id)*.25;u.alt+=clamp(want-u.alt,-dt*4,dt*5)}}
   if(u.alt<gy+.3&&T&&u.alt<(T.y||0)+.5){droneHit(D,u,u.x,u.z,Math.max(u.alt,gy));return}
   u.deckY=u.alt}
@@ -1145,7 +1175,7 @@ function simDefender(D,dt){
             bombSplash(D,X,Z,o=>o!==tt);
             if(!hit&&tt&&!tt.done&&Math.hypot(tt.x-X,tt.z-Z)<5){tt.hp-=BLD.balon;tt.hitBy=u.from;if(home0)tt.byHome=true;else tt.fk=true}})}
         continue}}
-    if(u.type==='atli'&&!u.drive&&!u.flee&&u.hp<UNITS.atli.hp*.35&&(u.foe||u.tgt||u.siege)){     // hit and run: a raider badly hurt breaks off and races home to mend
+    if(u.type==='atli'&&!u.drive&&!u.flee&&P[u.from]&&P[u.from].bot&&u.hp<UNITS.atli.hp*.35&&(u.foe||u.tgt||u.siege)){     // (only the computer's raiders do this; yours stay where you sent them)     // hit and run: a raider badly hurt breaks off and races home to mend
       if(u.from===D.seat){const R=RALLY[u.from];if(R){setRoute(u,D,[R]);u.goRally=true;u.flee=true;u.foe=null;u.lock=null;u.tgt=null}}
       else{u.done=true;const O=P[u.from];if(O&&!O.dead){if(local(O))comeHome(O,'atli',D.seat,u.s,u.hp,u.x,u.z);else say('home',{to:u.from,type:'atli',from:D.seat,s:Math.round(u.s),hp:Math.round(u.hp),x:Math.round(u.x),z:Math.round(u.z)})}if(u.from===ME.seat&&now()-(homeTipT||0)>6000){homeTipT=now();tip(TL('Akıncı ağır hasar aldı, birlik alanına kaçıyor','A raider is badly hit and races home to mend'))}continue}}
     if(u.foe&&u.foe.ref&&(u.foe.ref.hp<=0||u.foe.ref.done||u.foe.ref.ret)){const L=u.lock!=null;u.foe=null;u.lock=null;if(L&&!relock(u,D))standHere(u)}
@@ -1229,7 +1259,7 @@ function simDefender(D,dt){
     u.moving=!u.atk&&!(u.s>=u.end&&!u.tgt&&!u.off);
     if(!air&&!u.road&&(u.vx||u.vz)){const nx=u.x+u.vx*dt,nz=u.z+u.vz*dt;if(canStand(u,nx,nz)){u.x=nx;u.z=nz}}u.road=false;   // jostling never shoves anyone off a bridge
   }
-  navalSep(D,dt);bigSep(D);balloonSep(D,dt);
+  navalSep(D,dt);bigSep(D);balloonSep(D,dt);droneSep(D,dt);
   if(!DEAD)for(const t of D.towers){
     const T=TOWERS[t.type];if(T.duvar||(t.bt>0&&!t.up))continue;t.cd-=dt;const HD=HEAD[t.type];
     // the head keeps tracking its target between shots, and only fires once it is pointing at it
@@ -1258,7 +1288,7 @@ function simDefender(D,dt){
           for(const t of D.towers.slice()){if(t.type==='duvar')continue;const e=Math.hypot(t.x-x,t.z-z);if(e<R*.7){t.hp-=dmg*.6*(1-e/R);t.shake=.2;if(t.hp<=0){explode(t.x,t.z,2);removeTower(D,t)}}}}
         fxAt(D,x,z,'gulle')});
       flame(mx0,my0,mz0,2.6,.18);puff(mx0+cs,my0+.3,mz0+sn,1.6,2.2,.7,.8,.5);t.kick=1;fxAt(D,t.x,t.z,'top');continue}
-    best.hp-=best.type==='fuze'?dmg*1.8:dmg;tracer(mx0,my0+.1,mz0,best.x,altOf(best),best.z,t.type==='ok'?.14:.09);if(t.type==='hava'){flame(mx0,my0+1.2,mz0,1.2,.08);t.kick=.4}else if(t.type==='ok')t.kick=.25;fxAt(D,t.x,t.z,t.type==='hava'?'flak':'okcu');
+    best.hp-=best.type==='fuze'?dmg*1.8:dmg;tracer(mx0,my0+.1,mz0,best.x,altOf(best),best.z,t.type==='ok'?.14:.09);if(t.type==='hava'){flame(mx0,my0+1.2,mz0,1.2,.08);t.kick=.4}else if(t.type==='ok'){t.kick=.25;t.fT=now()}fxAt(D,t.x,t.z,t.type==='hava'?'flak':'okcu');
   }
   {const A=CARCH[D.seat],H=achOf(D);if(A)for(let k=0;k<4;k++){if(H[k]<=0)continue;const q=A[k],key='kc'+k;D[key]=(D[key]||0)-dt;if(D[key]>0)continue;let best=null,bd=KEEP.menzil;
     for(const u of D.units){if(u.hp<=0||u.ret||u.fall!=null||u.emerge>0||u.dove!=null||allied(u.from,D.seat)||(D.smk&&D.smk.length&&inSmoke(D,u.x,u.z)))continue;const Y=UNITS[u.type].yol;if(Y==='deniz'||Y==='ucak'||Y==='fuze')continue;const d=Math.hypot(u.x-q.x,u.z-q.z);if(d<bd){bd=d;best=u}}
@@ -1945,10 +1975,10 @@ function buildDetail(){
     rock:[mk(rock,new THREE.MeshStandardMaterial({color:'#fff',roughness:.92,flatShading:true}))],rock2:[mk(rockGeo(2,1),new THREE.MeshStandardMaterial({color:'#fff',roughness:.92,flatShading:true}))],rock3:[mk(rockGeo(2,2),new THREE.MeshStandardMaterial({color:'#fff',roughness:.92,flatShading:true}))]};
   const n={pine:0,pine2:0,broad:0,dead:0,rock:0,rock2:0,rock3:0},col=new THREE.Color(),RC=['#8b8a80','#c2a571','#aeb8bf','#3b322e'];
   let sd=4242;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;let tries=0;
-  while(tries++<6000&&PROPS.length<cap*3){
+  while(tries++<6000&&PROPS.length<cap*(DUEL||KARA?3:1.8)){     // the four islands are kept clearer: fewer trees and rocks to fight round
     const x=(R()-.5)*L*2,z=(R()-.5)*L*2,s=seatAt(x,z),c=castlePos(s);
     if(shoreOf(x,z)<WL+5||roadDist(x,z)<7.5||Math.hypot(x-c.x,z-c.z)<20||reserved(s,x,z)||Math.hypot(x,z)<30)continue;
-    if(PROPS.some(p=>Math.hypot(p.x-x,p.z-z)<9))continue;
+    if(PROPS.some(p=>Math.hypot(p.x-x,p.z-z)<(DUEL||KARA?9:12.5)))continue;
     const r=R(),bm=biomeAt(x,z),k0=bm===0?(r<.08?'broad':r<.16?'pine':r<.5?'rock':null):bm===1?(r<.18?'dead':'rock'):bm===2?(r<.1?'pine':r<.26?'rock':null):(r<.45?'dead':'rock');if(!k0)continue;const k=k0==='rock'?['rock','rock2','rock3'][R()*3|0]:k0==='pine'&&R()<.45?'pine2':k0,isR=k0==='rock';
     if(n[k]>=cap)continue;const i=n[k]++,y=baseHeight(x,z),sc=isR?.9+R()*1.6:.55+R()*.35,rot=R()*6.28,fm=R(),ax=isR?1:k.startsWith('pine')?(fm<.3?.68:fm<.55?1.22:1):k==='broad'?(fm<.3?1.28:fm<.45?.65:1):1,ay=isR?.8+R()*.5:k.startsWith('pine')?(fm<.3?1.3:fm<.55?.8:1):k==='broad'?(fm<.3?.86:fm<.45?1.35:1):1;
     TEUL.set(isR?0:(R()-.5)*.08,rot,isR?0:(R()-.5)*.08);qt.setFromEuler(TEUL);vp.set(x,y-(isR?.25*sc:.1),z);vs.set(sc*ax,sc*ay,sc*ax);mx.compose(vp,qt,vs);
@@ -1984,15 +2014,14 @@ let SHM_=null;function shoulderMat(){if(SHM_)return SHM_;const c=document.create
   for(let i=0;i<9000;i++){const x=R()*128,y=R()*256,ex=Math.min(x,128-x)/34,a=Math.min(1,ex)*(.55+R()*.45);if(a<.05||R()>a+.15)continue;const v=88+R()*60|0;g.fillStyle=`rgba(${v+8},${v},${v-14},${(a*.85).toFixed(2)})`;g.fillRect(x,y,1+R()*2.2,1+R()*2.2)}
   for(let i=0;i<40;i++){const y=R()*256,x=R()<.5?R()*30:98+R()*30;g.fillStyle='rgba(70,62,48,.35)';g.beginPath();g.ellipse(x,y,6+R()*8,3+R()*5,R()*3,0,6.3);g.fill()}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapT=THREE.RepeatWrapping;return SHM_=new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})}
-function asphaltTex(){const c=document.createElement('canvas');c.width=128;c.height=512;const g=c.getContext('2d'),R=Math.random;g.fillStyle='#3d3f42';g.fillRect(0,0,128,512);
-  // worn tarmac: lighter weathered patches, aggregate grit, darker tyre-polished lanes either side of the centre, rubber skid marks, a crumbling edge
-  for(let i=0;i<40;i++){g.globalAlpha=.08+R()*.08;g.fillStyle=R()<.5?'#55575a':'#2c2e30';g.beginPath();g.ellipse(R()*128,R()*512,8+R()*22,14+R()*40,R()*3,0,6.3);g.fill()}
-  g.globalAlpha=1;for(let i=0;i<5200;i++){const v=44+R()*36|0;g.fillStyle=`rgb(${v},${v},${v+3})`;g.fillRect(R()*128,R()*512,1+R(),1+R())}
-  g.globalAlpha=.16;g.fillStyle='#202224';g.fillRect(34,0,18,512);g.fillRect(76,0,18,512);
-  g.globalAlpha=.22;g.fillStyle='#141414';for(let i=0;i<6;i++){const x=36+R()*52,y=R()*512;g.fillRect(x,y,3,40+R()*80);g.fillRect(x+9,y+4,3,40+R()*70)}
-  g.globalAlpha=1;g.fillStyle='#4a4b4c';g.fillRect(0,0,4,512);g.fillRect(124,0,4,512);for(let y=0;y<512;y+=3){g.fillStyle=`rgba(90,84,70,${(.3+R()*.4).toFixed(2)})`;g.fillRect(0,y,1+R()*3,3);g.fillRect(127-R()*3,y,3,3)}
-  g.fillStyle='#e9e8e0';g.fillRect(7,0,5,512);g.fillRect(116,0,5,512);for(let y=0;y<512;y+=128)g.fillRect(61,y+16,6,72);
-  g.globalAlpha=.35;g.fillStyle='#3d3f42';for(let i=0;i<60;i++)g.fillRect(R()*128,R()*512,2+R()*4,2+R()*4);g.globalAlpha=1;     // the paint is a little worn too
+function asphaltTex(){const c=document.createElement('canvas');c.width=128;c.height=512;const g=c.getContext('2d'),R=Math.random;
+  // a military airstrip of poured concrete slabs: pale grey panels with dark joints, each slab a shade different, weather staining, tyre rubber down the middle
+  for(let y=0;y<512;y+=64)for(let x=0;x<128;x+=32){const v=150+R()*18|0;g.fillStyle=`rgb(${v},${v-1},${v-6})`;g.fillRect(x,y,32,64)}
+  for(let i=0;i<4200;i++){const v=120+R()*70|0;g.fillStyle=`rgba(${v},${v},${v-6},.5)`;g.fillRect(R()*128,R()*512,1,1)}
+  for(let i=0;i<26;i++){g.globalAlpha=.07+R()*.07;g.fillStyle=R()<.6?'#6e6a5e':'#b8b6ae';g.beginPath();g.ellipse(R()*128,R()*512,6+R()*16,10+R()*30,R()*3,0,6.3);g.fill()}
+  g.globalAlpha=.14;g.fillStyle='#2a2a2a';for(let i=0;i<8;i++){const x=40+R()*48,y=R()*512;g.fillRect(x,y,3,50+R()*90);g.fillRect(x+10,y+5,3,50+R()*80)}
+  g.globalAlpha=1;g.fillStyle='#5f5d57';for(let y=0;y<=512;y+=64)g.fillRect(0,y-1,128,2);for(let x=0;x<=128;x+=32)g.fillRect(x-1,0,2,512);
+  g.fillStyle='#f2f1ea';g.fillRect(6,0,4,512);g.fillRect(118,0,4,512);for(let y=0;y<512;y+=128)g.fillRect(62,y+20,4,64);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
 const SITES=[];
 // broken tarmac: a dark hole of torn asphalt with jagged cracks running out of it
@@ -2021,10 +2050,7 @@ function buildSites(){
     // a gantry crane straddling the slipway, its hook hanging over the hull
     for(const x of[-10.4,-3.6])for(const z of[-1,11]){add(g,new THREE.BoxGeometry(.5,10,.5),STEEL,x,5,z)}
     for(const z of[-1,11])add(g,new THREE.BoxGeometry(7.4,.6,.6),teamM[s],-7,10.2,z);add(g,new THREE.BoxGeometry(1.4,.9,12.6),STEEL,-7,10.8,5);add(g,new THREE.BoxGeometry(1.2,1,1.4),DARK,-7,10,6);add(g,new THREE.CylinderGeometry(.04,.04,4.5,4),STEEL,-7,7.6,6);add(g,new THREE.BoxGeometry(.5,.3,.5),DARK,-7,5.3,6);
-    // crates, a container and lamps on the quay, bollards along the pier
-    for(const[x,z,h]of[[4.3,1.5,.9],[5.3,1.5,.9],[4.8,1.5,1.8],[11,1.2,.9]])add(g,new THREE.BoxGeometry(.9,.9,.9),WOOD,x,.6+h-.45,z);add(g,new THREE.BoxGeometry(2.4,2.2,5),teamM[s],11.2,1.7,-9.5);
-    for(const[x,z]of[[3.6,-8],[3.6,14]]){add(g,new THREE.CylinderGeometry(.09,.12,4.6,6),STEEL,x,2.6,z);add(g,new THREE.SphereGeometry(.28,8,6),GOLD,x,5,z)}
-    for(let k=0;k<4;k++)add(g,new THREE.CylinderGeometry(.22,.26,.5,8),DARK,3.2,1.6,2+k*4.5);
+    // (no loose crates, lamps or bollards: nothing small that a vehicle would pass through)
     const dk=mergeModel(g);dk.position.set(d.land.x,y0-1,d.land.z);dk.rotation.y=d.ang;scene.add(dk);S.dk=dk;
     S.yRes=new THREE.Mesh(new THREE.CircleGeometry(10,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:TEAM[s],transparent:true,opacity:.25,depthWrite:false}));S.yRes.position.set(d.land.x,y0+.25,d.land.z);scene.add(S.yRes);
     const hull=new THREE.Group();hull.position.set(-7,.4,5);dk.add(hull);
@@ -2047,12 +2073,10 @@ function buildSites(){
     const r=RWY[s];if(!r)continue;
     S.rRes=drape(r.c,r.ux,r.uz,r.len,12,new THREE.MeshBasicMaterial({color:TEAM[s],transparent:true,opacity:.22,depthWrite:false}),.18);
     S.rDirt=drape(r.c,r.ux,r.uz,r.len,12,dirt,.12);S.rAsph=drape(r.c,r.ux,r.uz,r.len,12,asph,.16);S.rDirt.visible=S.rAsph.visible=false;
-    // threshold stripes at both ends, and a row of edge lights along each side, once the tarmac is laid
+    // threshold stripes at both ends once the strip is laid
     {const g=new THREE.Group(),wm=new THREE.MeshBasicMaterial({color:'#ecebe3',transparent:true,opacity:.92,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),lm=new THREE.MeshStandardMaterial({color:'#fff6d0',emissive:'#ffd25a',emissiveIntensity:.9}),pm=new THREE.MeshStandardMaterial({color:'#2b2d30'});
       for(const e of[-1,1])for(let k=0;k<6;k++){const a=e*(r.len/2-2.2),b=-4.4+k*1.76,c={x:r.c.x+r.ux*a+r.uz*b,z:r.c.z+r.uz*a-r.ux*b},m=drape(c,r.ux,r.uz,3,.9,wm,.2);m.renderOrder=3;g.add(m)}
-      const nL=Math.floor(r.len/6),NP=(nL+1)*2,PI_=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.07,.5,6),pm,NP),LI=new THREE.InstancedMesh(new THREE.SphereGeometry(.11,8,6),lm,NP),cc=new THREE.Color();let q=0;
-      for(let k=0;k<=nL;k++)for(const sd of[-1,1]){const a=-r.len/2+k*r.len/nL,b=sd*6.6,x=r.c.x+r.ux*a+r.uz*b,z=r.c.z+r.uz*a-r.ux*b,y=heightAt(x,z);mx.makeTranslation(x,y+.25,z);PI_.setMatrixAt(q,mx);mx.makeTranslation(x,y+.55,z);LI.setMatrixAt(q,mx);LI.setColorAt(q,cc.set(k===0||k===nL?'#ff5040':'#ffffff'));q++}
-      g.add(PI_,LI);
+
       g.visible=false;scene.add(g);S.rDeco=g}
 
     // cracks that open up in the tarmac as it is bombed, and close again as it is mended
@@ -2131,6 +2155,15 @@ function breakProp(p,fx,fz){
   FALLP.push(f);addLog(p.x,p.z,dx/l,dz/l,6.2*p.s,(p.k==='broad'?.42:.32)*p.s+.06,f);burst(p.x,p.y+6*p.s,p.z,10,['#3f6d2e','#5f9440','#2d5223'],5,1.4,.22);
 }
 const FALLP=[],FALLCAP=400,FALLM={},FALLN={},qa=new THREE.Quaternion();
+// what is left of a crushed tree: a few split lengths of trunk lying askew, and broken branches and leaves strewn round them
+const CHK=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,7).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:'#6b4a2c',roughness:.95}),900),LVS=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,flatShading:true}),1800);
+for(const m of[CHK,LVS]){m.count=0;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;scene.add(m)}
+function treeDebris(g,p){const R=Math.random,s=p.s||1,leafy=!p.k.startsWith('dead'),c=new THREE.Color();
+  for(let k=0;k<3&&CHK.count<900;k++){const a=(k+.3+R()*.4)/3*g.len*.8,x=g.x+g.ux*a+(R()-.5)*1.4,z=g.z+g.uz*a+(R()-.5)*1.4,r=(.18+R()*.1)*s,l=(.9+R()*.9)*s;
+    mx.compose(vt.set(x,heightAt(x,z)+r*.8,z),qt.setFromEuler(new THREE.Euler(R()*.3,Math.atan2(g.ux,g.uz)+Math.PI/2+(R()-.5)*1.2,0)),vs.set(l,r,r));CHK.setMatrixAt(CHK.count++,mx)}
+  if(leafy)for(let k=0;k<9&&LVS.count<1800;k++){const a=g.len*(.45+R()*.6),x=g.x+g.ux*a+(R()-.5)*3.2*s,z=g.z+g.uz*a+(R()-.5)*3.2*s,w=(.35+R()*.5)*s;
+    mx.compose(vt.set(x,heightAt(x,z)+.08,z),qt.setFromEuler(new THREE.Euler(0,R()*6,0)),vs.set(w,w*.3,w*1.2));LVS.setMatrixAt(LVS.count,mx);LVS.setColorAt(LVS.count++,c.set(p.col||'#4f7a34').multiplyScalar(.8+R()*.25))}
+  vs.set(1,1,1);CHK.instanceMatrix.needsUpdate=LVS.instanceMatrix.needsUpdate=true;if(LVS.instanceColor)LVS.instanceColor.needsUpdate=true}
 function felledFlat(f){const ms=fallPool(f.p.k);for(const m of ms){m.getMatrixAt(f.i,mx);const y=f.p.y;mo.makeTranslation(0,y,0).multiply(mt.makeScale(1,.38,1)).multiply(mb.makeTranslation(0,-y,0));mx.premultiply(mo);m.setMatrixAt(f.i,mx);m.instanceMatrix.needsUpdate=true}}
 function felledHide(f){const ms=fallPool(f.p.k);mx.makeScale(0,0,0);for(const m of ms){m.setMatrixAt(f.i,mx);m.instanceMatrix.needsUpdate=true}const j=FALLP.indexOf(f);if(j>=0)FALLP.splice(j,1)}
 function fallPool(k){
@@ -2176,11 +2209,13 @@ function buildDuelBridges(){for(const b of DBR)buildDuelBridge(b)}
 function buildDuelBridge(b){
   if(!DBM){const tex=cobble(),deckT=tex.clone();deckT.repeat.set(1.5,6);deckT.needsUpdate=true;DBM={deck:new THREE.MeshStandardMaterial({map:deckT,bumpMap:deckT,bumpScale:.25,roughness:.85}),side:new THREE.MeshStandardMaterial({color:'#8f8a7c',roughness:.9})}}
   const{deck,side}=DBM,Y=1.06;
-  {const g=new THREE.Group(),l=Math.hypot(b.b.x-b.a.x,b.b.z-b.a.z);g.position.set((b.a.x+b.b.x)/2,0,(b.a.z+b.b.z)/2);g.rotation.y=Math.atan2(b.b.x-b.a.x,b.b.z-b.a.z);
-    const m=new THREE.Mesh(new THREE.BoxGeometry(BRW*2+.6,.6,l),[side,side,deck,side,side,side]);m.position.y=Y-.3;m.castShadow=m.receiveShadow=true;g.add(m);
-    for(const sx of[-1,1]){const r=new THREE.Mesh(new THREE.BoxGeometry(.42,.62,l),side);r.position.set(sx*(BRW+.1),Y+.3,0);r.castShadow=true;g.add(r);
-      for(let k=0;k<4;k++){const q=new THREE.Mesh(new THREE.CylinderGeometry(.6,.85,4,10),side);q.position.set(sx*(BRW-.9),Y-2.4,-l/2+6+k*(l-12)/3);q.castShadow=true;g.add(q)}
-      for(let k=0;k<2;k++){const q=new THREE.Mesh(new THREE.BoxGeometry(.8,1.6,.8),side);q.position.set(sx*(BRW+.1),Y+.6,(k?1:-1)*(l/2-.6));q.castShadow=true;g.add(q)}}
+  // a plain stone bridge: one flat deck with a low kerb along each side and a few piers in the water. Its ends follow the bank up, so no end is ever buried
+  {const g=new THREE.Group(),l=Math.hypot(b.b.x-b.a.x,b.b.z-b.a.z),ux=(b.b.x-b.a.x)/l,uz=(b.b.z-b.a.z)/l,cx=(b.a.x+b.b.x)/2,cz=(b.a.z+b.b.z)/2;g.position.set(cx,0,cz);g.rotation.y=Math.atan2(ux,uz);
+    const gr=z=>{let h=-9;for(const w of[-BRW,0,BRW])h=Math.max(h,heightAt(cx+ux*z+uz*w,cz+uz*z-ux*w));return Math.max(Y,h+.12)},n=Math.ceil(l/3),W=BRW*2+.6;
+    for(let i=0;i<n;i++){const z0=-l/2+i*l/n,z1=z0+l/n,y0=gr(z0),y1=gr(z1),ln=Math.hypot(l/n,y1-y0),an=Math.atan2(y1-y0,l/n);
+      const m=new THREE.Mesh(new THREE.BoxGeometry(W,.6,ln+.04),[side,side,deck,side,side,side]);m.position.set(0,(y0+y1)/2-.3,(z0+z1)/2);m.rotation.x=-an;m.castShadow=m.receiveShadow=true;g.add(m);
+      for(const sx of[-1,1]){const r=new THREE.Mesh(new THREE.BoxGeometry(.42,.38,ln+.04),side);r.position.set(sx*(BRW+.1),(y0+y1)/2+.19,(z0+z1)/2);r.rotation.x=-an;r.castShadow=true;g.add(r)}}
+    for(const sx of[-1,1])for(let k=0;k<4;k++){const z=-l/2+6+k*(l-12)/3;if(heightAt(cx+ux*z,cz+uz*z)>-.3)continue;const q=new THREE.Mesh(new THREE.CylinderGeometry(.6,.85,4,10),side);q.position.set(sx*(BRW-.9),Y-2.4,z);q.castShadow=true;g.add(q)}
     scene.add(g);b.g=g}
 }
 // a fallen stone bridge is never rebuilt in stone: the castle's workers knock together a timber bridge at the water's edge,
@@ -2264,15 +2299,7 @@ async function loadKK(){try{const g=await loadGeo('k_tower');const r=await fetch
 // The marksman's post gets sandbags, then steel shields, then a searchlight and an aerial; the flak and rocket sites a radar
 function towerDeco(type,lvl,col,bb,sy){const g=new THREE.Group(),Ht=bb.max.y*sy,R=Math.max(bb.max.x,-bb.min.x,bb.max.z,-bb.min.z)*.8;let any=false;const A=(...a)=>{any=true;return add(g,...a)};
   if(type==='ok'){for(let j=0;j<2;j++)for(let i=0;i<14;i++){const a=(i+j*.5)/14*6.283;A(new THREE.BoxGeometry(.52,.2,.3).rotateY(-a+Math.PI/2),BAGM,Math.cos(a)*R*.95,Ht+.12+j*.2,Math.sin(a)*R*.95)}     // a parapet of flat sandbags round the top
-    // at the foot: ammunition crates and barricades, more of them and heavier at each level
-    const crate=(b,x,z,ry,big,y0=0)=>{const w=big?.9:.7,h=big?.5:.4;for(const[gm,mm,yy]of[[new THREE.BoxGeometry(w,h,.45),CRATEM,h/2],[new THREE.BoxGeometry(w+.04,.05,.49),CRATEL,h+.02],[new THREE.BoxGeometry(.06,h+.01,.47),CRATEL,h/2]])add(b,gm,mm,x,y0+yy,z).rotation.y=ry};
-    const bags=(b,n,rows,z,x0=0)=>{for(let r=0;r<rows;r++)for(let i=0;i<n-r;i++)add(b,new THREE.BoxGeometry(.56,.22,.32),BAGM,x0+(i-(n-r-1)/2)*.58,.11+r*.22,z)};
-    {const b=new THREE.Group();b.rotation.y=2.3;g.add(b);crate(b,0,R*1.55,.1);crate(b,.75,R*1.55,-.05);crate(b,.38,R*1.55,.15,false,.42);any=true}
-    if(lvl>=2)for(const a of[.6,3.75]){const b=new THREE.Group();b.rotation.y=a;g.add(b);bags(b,5,3,R*1.75);crate(b,2,R*1.4,.4,true);any=true}
-    if(lvl>=3){for(const a of[1.9,5.1]){const b=new THREE.Group();b.rotation.y=a;g.add(b);     // concrete barriers, a coil of wire and a czech hedgehog
-        for(const x of[-1,1]){const j=add(b,new THREE.BoxGeometry(1.5,.8,.35),CONM,x*.8,.4,R*1.85);add(b,new THREE.BoxGeometry(1.5,.18,.65),CONM,x*.8,.09,R*1.85)}
-        for(let k=0;k<5;k++)add(b,new THREE.TorusGeometry(.32,.018,4,14).rotateY(Math.PI/2),DARK,-1.2+k*.6,.32,R*2.25);
-        for(const r of[0,1,2])add(b,new THREE.BoxGeometry(.09,.09,1.3).rotateX(.7).rotateY(r*Math.PI*2/3),IRONM,2.2,.45,R*1.7)}any=true}
+    // nothing stands round its foot: everything it has is on the tower itself
     for(const sx of[-.3,.3])A(new THREE.BoxGeometry(.07,Ht+.4,.07),WOOD,sx,Ht/2,R*1.08);for(let k=1;k<Ht/.45;k++)A(new THREE.BoxGeometry(.6,.05,.06),WOOD,0,k*.45,R*1.08);     // the ladder
     A(new THREE.BoxGeometry(.5,.28,.3),new THREE.MeshStandardMaterial({color:'#4a5a2e',roughness:.8}),R*.45,Ht+.2,-R*.35);
     if(lvl>=2)for(let i=0;i<4;i++){const a=i/4*6.283+.4,p=A(new THREE.BoxGeometry(.9,.75,.1),STEEL,Math.cos(a)*R*1.02,Ht+.55,Math.sin(a)*R*1.02);p.rotation.y=-a+Math.PI/2}
@@ -2335,8 +2362,8 @@ const dropModel=h=>{if(!h)return;if(h.tpl){const T=h.tpl,i=T.list.indexOf(h);if(
 const add=(g,geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m};
 // the castle: a walled square with a gate on every side, corner towers, and the tall keep in the middle with its archers
 const PLASTER=new THREE.MeshStandardMaterial({color:'#e8dcc0',roughness:.9}),ROOFM=new THREE.MeshStandardMaterial({color:'#a8452c',roughness:.75}),WINM=new THREE.MeshStandardMaterial({color:'#3a2a10',emissive:'#ffb347',emissiveIntensity:.55,roughness:.6}),WATM=new THREE.MeshStandardMaterial({color:'#3d8fb0',roughness:.1,metalness:.2});
-const K_IN=3.6;     // half-width of the keep
-const CH=7.2,KH=12.5,GATEM=new THREE.MeshStandardMaterial({color:'#2a1d12',roughness:.9}),BOWM=new THREE.MeshStandardMaterial({color:'#6b4426',roughness:.8});     // half the width of the castle wall
+const K_IN=4.8;     // half-width of the keep
+const CH=7.2,CWALL=.75,KH=12.5,GATEM=new THREE.MeshStandardMaterial({color:'#2a1d12',roughness:.9}),BOWM=new THREE.MeshStandardMaterial({color:'#6b4426',roughness:.8});     // half the width of the castle wall
 function castleAng(s){const c=castlePos(s),r=ROAD[s];if(r)for(const p of r)if(Math.hypot(p.x-c.x,p.z-c.z)>14)return Math.atan2(p.z-c.z,p.x-c.x);return 0}
 const CANG=[0,1,2,3].map(castleAng);
 function gates(s){const c=castlePos(s),a=CANG[s];return[0,1,2,3].map(i=>{const b=a+i*Math.PI/2;return{x:c.x+Math.cos(b)*(CH+2),z:c.z+Math.sin(b)*(CH+2)}})}
@@ -2359,40 +2386,25 @@ function buildCastle(s){
     const y=gy(H,0);
     add(sg,new THREE.BoxGeometry(TH+.6,1.4,gap*2+.2),STONE,H,y+WH+.4,0);     // the arch over the gate
     add(sg,new THREE.BoxGeometry(.06,1.1,.8),t,H+.95,y+WH-.2,0)}
-  // life inside the walls: a timber-framed house with a tiled roof along each wall, barrels, and a well in one corner of the yard
-  for(let k=0;k<4;k++){const q=new THREE.Group();q.rotation.y=k*Math.PI/2;SG[9].add(q);const hx=H-1.95,hz=k%2?-4.7:4.7;
-    add(q,new THREE.BoxGeometry(1.5,3.2,2.1),PLASTER,hx,1.85,hz);for(const dz of[-1,0,1])add(q,new THREE.BoxGeometry(1.52,3.22,.12),WOOD,hx,1.85,hz+dz*.98);for(const y of[1.3,2.6])add(q,new THREE.BoxGeometry(1.53,.12,2.12),WOOD,hx,y,hz);add(q,new THREE.BoxGeometry(.06,.5,.4),WINM,hx-.77,3,hz+.45);
-    add(q,new THREE.CylinderGeometry(1.1,1.1,2.4,3,1).rotateX(Math.PI/2).rotateZ(Math.PI/2*3).scale(.95,.9,1),ROOFM,hx,3.95,hz);
-    add(q,new THREE.BoxGeometry(.06,.55,.4),WINM,hx-.77,1.25,hz+.45);add(q,new THREE.BoxGeometry(.06,.9,.5),GATEM,hx-.77,.75,hz-.45);
-    for(const[bx2,bz]of[[-.2,-1.4],[.25,-1.55]])add(q,new THREE.CylinderGeometry(.24,.24,.6,10),BOWM,hx-.9+bx2,.6,hz+bz)}
-  {const wx=-(H-2.1),wz=-(H-2.1)+1.6;add(SG[9],new THREE.CylinderGeometry(.75,.8,.7,12),STONE,wx,.6,wz);add(SG[9],new THREE.CylinderGeometry(.58,.58,.08,12),WATM,wx,.92,wz);for(const sx of[-1,1])add(SG[9],new THREE.BoxGeometry(.1,1.3,.1),WOOD,wx+sx*.65,1.4,wz);add(SG[9],new THREE.BoxGeometry(1.5,.12,.12),WOOD,wx,2.05,wz)}
   // corner towers
   const CT=[];
   [[H,H],[-H,H],[H,-H],[-H,-H]].forEach(([x,z],ci)=>{const g=SG[ci];const y=gy(x,z);add(g,new THREE.CylinderGeometry(1.55,1.8,WH+3.6,18),STONE,x,y+(WH+3.6)/2,z);add(g,new THREE.CylinderGeometry(1.85,2.3,1.4,18),STONE,x,y+.6,z);
     add(g,new THREE.CylinderGeometry(1.85,1.55,.5,18),STONE,x,y+WH+3.55,z);add(g,new THREE.CylinderGeometry(1.62,1.62,.12,18),DARK,x,y+WH+3.62,z);
     for(let i=0;i<10;i++){const b=i/10*6.283;add(g,new THREE.BoxGeometry(.5,.62,.42),STONE,x+Math.cos(b)*1.66,y+WH+4.1,z+Math.sin(b)*1.66).rotation.y=-b}
-    for(const b of[.4,2.0,3.6,5.2])add(g,new THREE.BoxGeometry(.12,.9,.3),DARK,x+Math.cos(b)*1.66,y+WH+1.2,z+Math.sin(b)*1.66).rotation.y=-b;      // arrow slits
     {const ox=x+Math.sign(x)*1.15,oz=z+Math.sign(z)*1.15;add(g,new THREE.CylinderGeometry(.06,.07,3,6),WOOD,ox,y+WH+5.4,oz);PEN.push([g,ox,y+WH+6.6,oz]);add(g,new THREE.SphereGeometry(.11,8,6),GOLD,ox,y+WH+6.95,oz)}     // a pennant on every corner tower
-    {const bx0=x+Math.sign(x)*.15,bz0=z-Math.sign(z)*1.2,by=y+WH+3.72;add(g,new THREE.BoxGeometry(.7,.42,.42),CRATEM,bx0,by+.21,bz0);add(g,new THREE.BoxGeometry(.74,.05,.46),CRATEL,bx0,by+.44,bz0);add(g,new THREE.BoxGeometry(.5,.3,.3),CRATEM,bx0,by+.62,bz0);add(g,new THREE.BoxGeometry(.52,.04,.32),CRATEL,bx0,by+.78,bz0);     // an ammunition box by each marksman, a smaller one on top
-      for(let k=0;k<4;k++)add(g,new THREE.BoxGeometry(.5,.2,.3).rotateY(k*.4-.6),BAGM,x-Math.sign(x)*(.2+k*.3),y+WH+3.86,z+Math.sign(z)*.55)}     // and a few sandbags along the parapet
     CT.push([x,y+WH+3.68,z])});
-  // the keep: a square stone donjon with corner turrets, banners and a fighting top where the castle's one archer stands
-  const K=3.6;
+  // the keep: a plain, broad square donjon with a crenellated parapet round an open roof, where the launcher is built
+  const K=K_IN;
   add(SG[8],new THREE.BoxGeometry(K*2+.6,1.2,K*2+.6),STONE,0,.6,0);add(SG[8],new THREE.BoxGeometry(K*2,KH,K*2),STONE,0,KH/2,0);
-  for(const y of[4.2,8.4])add(SG[8],new THREE.BoxGeometry(K*2+.25,.28,K*2+.25),DARK,0,y,0);       // string courses
   add(SG[8],new THREE.BoxGeometry(K*2+.9,.4,K*2+.9),DARK,0,KH+.1,0);
   for(let k=0;k<4;k++){const sg=new THREE.Group();sg.rotation.y=k*Math.PI/2;SG[8].add(sg);
     for(let m=-K+.2;m<=K-.2;m+=1.15)add(sg,new THREE.BoxGeometry(.5,.9,.62),STONE,K+.18,KH+.75,m);
-    for(const y of[6.2,10.2])for(const m of[-1.6,1.6])add(sg,new THREE.BoxGeometry(.13,1.05,.38),DARK,K+.02,y,m);      // arrow slits
-    for(const m of[-1.6,1.6]){add(sg,new THREE.BoxGeometry(.1,1.1,.7),WINM,K+.03,8.2,m);add(sg,new THREE.CylinderGeometry(.35,.35,.1,10,1,false,0,Math.PI).rotateZ(Math.PI/2).rotateX(Math.PI/2),WINM,K+.03,8.75,m);add(sg,new THREE.BoxGeometry(.25,.12,.95),STONE,K+.12,7.6,m)}     // lit windows
-    add(sg,new THREE.BoxGeometry(.06,4.2,1.5),t,K+.05,KH-2.8,0);add(sg,new THREE.BoxGeometry(.08,.3,1.7),WOOD,K+.08,KH-.6,0);    // banner
   }
-  for(const[x,z]of[[K,K],[-K,K],[K,-K],[-K,-K]])add(SG[8],new THREE.CylinderGeometry(.85,.55,2.8,10),STONE,x,KH-.6,z);
   add(SG[8],new THREE.BoxGeometry(1.6,2.6,.3),GATEM,K+.1,1.3,0).rotation.y=Math.PI/2;add(SG[8],new THREE.BoxGeometry(2.2,.4,.6),STONE,K+.2,2.75,0).rotation.y=Math.PI/2;
   // a tall watch turret on one corner of the roof, flying the team flag
   // the stair-head on the roof: a squat stone hut with a low door the workers come out of to tend the launcher
   add(SG[8],new THREE.BoxGeometry(2.6,3.1,2.4),STONE,-K+1.5,KH+1.75,-K+1.4);add(SG[8],new THREE.BoxGeometry(2.85,.22,2.65),DARK,-K+1.5,KH+3.4,-K+1.4);     // tall enough for a man to walk out upright
-  add(SG[8],new THREE.BoxGeometry(1.55,2.55,.08),DARK,-K+1.5,KH+1.48,-K+2.62);add(SG[8],new THREE.BoxGeometry(.1,2.55,.2),WOOD,-K+.68,KH+1.48,-K+2.64);add(SG[8],new THREE.BoxGeometry(.1,2.55,.2),WOOD,-K+2.32,KH+1.48,-K+2.64);add(SG[8],new THREE.BoxGeometry(1.95,.2,.18),STONE,-K+1.5,KH+2.85,-K+2.66);     // a wide open doorway: the workers walk straight out of it
+  add(SG[8],new THREE.BoxGeometry(1.55,2.55,.08),DARK,-K+1.5,KH+1.48,-K+2.58);add(SG[8],new THREE.BoxGeometry(.1,2.55,.2),WOOD,-K+.68,KH+1.48,-K+2.64);add(SG[8],new THREE.BoxGeometry(.1,2.55,.2),WOOD,-K+2.32,KH+1.48,-K+2.64);add(SG[8],new THREE.BoxGeometry(1.95,.2,.18),STONE,-K+1.5,KH+2.85,-K+2.66);     // a wide open doorway: the workers walk straight out of it
   add(SG[8],new THREE.CylinderGeometry(.06,.06,2.6,6),WOOD,-K+.4,KH+4.7,-K+.4);add(SG[8],new THREE.SphereGeometry(.1,8,6),GOLD,-K+.4,KH+6.05,-K+.4);PEN.push([SG[8],-K+.4,KH+5.6,-K+.4]);
   {let sd=91+s*7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,pile=(q,x,z,rad,n)=>{for(let k=0;k<n;k++){const a=R()*6.283,r=Math.sqrt(R())*rad,sz=.35+R()*.8,b=add(q,new THREE.BoxGeometry(sz*(1+R()),sz*(.6+R()*.5),sz*(1+R())),R()<.8?STONE:DARK,x+Math.cos(a)*r,sz*.3,z+Math.sin(a)*r);b.rotation.set(R()*.6,R()*3,R()*.6)}};
     [[H,H],[-H,H],[H,-H],[-H,-H]].forEach(([x,z],ci)=>pile(SG[10+ci],x*1.05,z*1.05,2.8,14));
@@ -2417,7 +2429,11 @@ function buildCastle(s){
   const mgg=new THREE.Group(),MW=new THREE.MeshStandardMaterial({color:'#e9ecef',roughness:.35});add(mgg,new THREE.CylinderGeometry(.5,.5,4.4,32),MW,0,2.2,0);add(mgg,new THREE.LatheGeometry([...Array(13)].map((_,k)=>{const q=k/12;return new THREE.Vector2(.5*Math.sqrt(Math.max(0,1-q*q)),q*2)}),32),t,0,4.4,0);
   for(const y of[1.2,3.4])add(mgg,new THREE.CylinderGeometry(.515,.515,.2,32),DARK,0,y,0);for(let k=0;k<4;k++){const q=k*Math.PI/2+Math.PI/4,f=new THREE.BoxGeometry(.06,1.3,.95);f.translate(0,.65,.95);add(mgg,f.rotateY(q),STEEL,0,0,0)}
   const msl=mergeModel(mgg);msl.scale.setScalar(.82);msl.position.y=-4;am.add(msl);
-  KARCH[s]={m:am,yaw:-a,want:-a,draw:0,doors,ms:msl,fireT:-1e9};
+  // the stair-head door: a real plank door on hinges that swings open whenever a worker comes out onto the roof or goes back in
+  const rd=new THREE.Group(),rdl=new THREE.Mesh(new THREE.BoxGeometry(1.45,2.45,.09).translate(.72,0,0),new THREE.MeshStandardMaterial({color:'#6b4a2c',roughness:.85}));rd.add(rdl);
+  for(const y of[-.8,.8]){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3,.12,.04).translate(.72,y,.06),DARK);rd.add(b)}
+  rd.position.set(c.x+(-K+.78)*Math.cos(a)-(-K+2.66)*Math.sin(a),h0+KH+1.47,c.z+(-K+.78)*Math.sin(a)+(-K+2.66)*Math.cos(a));rd.rotation.y=-a;rd.userData.a0=-a;rdl.castShadow=true;scene.add(rd);
+  KARCH[s]={m:am,yaw:-a,want:-a,draw:0,doors,ms:msl,fireT:-1e9,rd,rdo:0};
   CARCH[s]=CT.map(([lx,ly,lz])=>{const X=c.x+lx*Math.cos(a)-lz*Math.sin(a),Z=c.z+lx*Math.sin(a)+lz*Math.cos(a),yw=Math.atan2(-(Z-c.z),X-c.x);return{x:X,z:Z,y:h0+ly,yaw:yw,want:yw,s}});ARCHD=true;
 }
 const KARCH=[],CARCH=[],SEGC=[],CSU=[];
@@ -2581,6 +2597,8 @@ function hullGeos(sc=1){
   {const A=sec(z0);for(let k=0;k<6;k++){const q=k===0||k===5?top:boot;q.push(0,(A[0][1]+A[3][1])/2,z0,A[k+1][0],A[k+1][1],z0,A[k][0],A[k][1],z0)}}     // the transom
   const mk=a=>{for(let i=0;i<a.length;i+=9)for(let j=0;j<3;j++){const t=a[i+3+j];a[i+3+j]=a[i+6+j];a[i+6+j]=t}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.map(v=>v*sc),3));g.computeVertexNormals();return g};
   return{top:mk(top),boot:mk(boot),deck:mk(deck),W,DY}}
+// a cloth flag with folds in it (a thin box rippled along its length), flying from a pole at (px,py,pz) towards -z
+function clothFlag(w,h,px,py,pz){const g=new THREE.BoxGeometry(.035,h,w,1,3,12);g.translate(0,0,-w/2);const v=g.attributes.position;for(let i=0;i<v.count;i++){const z=-v.getZ(i),k=z/w;v.setX(i,v.getX(i)+Math.sin(z*4.2)*.11*k+Math.sin(z*7+v.getY(i)*2)*.03*k);v.setY(i,v.getY(i)-k*k*h*.12)}g.computeVertexNormals();g.translate(px,py,pz);return g}
 const PARTS={
   piyade:[...figure({pants:TROU,shirt:null,sleeve:'#7a7f86',shin:LEATH,boot:BOOT,fore:LEATH}),
     [new THREE.SphereGeometry(.335,16,8,0,6.3,0,1.62).translate(0,3.07,0),IRON],[cyl(.37,.37,.05,0,3.07,0,18),IRON],[bx(.07,.3,.06,0,2.94,.32),IRON],[new THREE.ConeGeometry(.06,.22,8).translate(0,3.47,0),IRON],
@@ -2712,11 +2730,11 @@ const PARTS={
       ...[-1,1].flatMap(sd=>[...Array(9)].map((_,i)=>{const z=-7+i*1.6;return[new THREE.CylinderGeometry(.11,.11,.05,8).rotateZ(Math.PI/2).translate(sd*(H.W(z)+.01),H.DY(z)-.35,z),'#1a1f24']})),     // portholes
       [cy(.04,.04,2.4,0,9.2,-1.6,4),'#59626c'],[new THREE.CylinderGeometry(.55,.55,.08,14).rotateX(1.2).translate(0,8.2,-2.35),W],[bx(.16,.5,.16,0,7.9,-2.2),'#59626c'],[bx(.12,.12,.7,0,7.75,-1.9),'#59626c'],     // radar dish
 [bx(2.62,.32,2.82,0,3.55,-.9),'#1c2328'],[bx(3.1,.14,1.2,0,4.18,-.2),Gl],[bx(2.9,.12,3.1,0,4.15,-.9),Gd],
-      [cy(.07,.09,5,0,6.4,-1.6,6),'#59626c'],[bx(2.4,.09,.09,0,7.6,-1.6),'#59626c'],[bx(1.1,.09,.09,0,8.4,-1.6),'#59626c'],[bx(.04,.7,1.2,0,8.6,-2.2),null],
+      [cy(.07,.09,5,0,6.4,-1.6,6),'#59626c'],[bx(2.4,.09,.09,0,7.6,-1.6),'#59626c'],[bx(1.1,.09,.09,0,8.4,-1.6),'#59626c'],[clothFlag(1.5,.85,0,8.55,-1.55),null,{k:'flag',p:[0,8.55,-1.55]}],
       [new THREE.CylinderGeometry(.7,.95,3.95,12).rotateX(-.12).translate(0,2.95,-4.35),Gl],[new THREE.CylinderGeometry(.72,.72,.38,12).rotateX(-.12).translate(0,4.85,-4.55),'#16191c'],[cyl(1.1,1.2,.35,0,1.17,-4.3,12),Gd],[bx(1.6,.08,.25,0,4.1,-4.3),null],
       ...[-1,1].flatMap(sd=>[[new THREE.CapsuleGeometry(.35,1.6,3,8).rotateX(Math.PI/2).translate(sd*1.45,1.55,-4.3),'#e8e4da'],[bx(.5,.22,.22,sd*1.45,1.13,-3.75),Gd],[bx(.5,.22,.22,sd*1.45,1.13,-4.85),Gd],
         [cyl(.05,.05,1.5,sd*1.88,1.75,-3.65,5),'#59626c'],[cyl(.05,.05,1.5,sd*1.88,1.75,-4.95,5),'#59626c'],[bx(.5,.06,.06,sd*1.65,2.48,-3.65),'#59626c'],[bx(.5,.06,.06,sd*1.65,2.48,-4.95),'#59626c']]),     // lifeboats on chocks under their davits
-      [bx(.6,.4,.5,1.4,1.2,-8.8),Gd],[bx(.6,.4,.5,-1.4,1.2,-8.8),Gd],[cy(.05,.05,1.9,1.25,1.95,-9.15,5),'#59626c'],[bx(.04,.45,.7,1.25,2.65,-9.52),null],
+      [bx(.6,.4,.5,1.4,1.2,-8.8),Gd],[bx(.6,.4,.5,-1.4,1.2,-8.8),Gd],[cy(.05,.05,1.9,1.25,1.95,-9.15,5),'#59626c'],[clothFlag(.95,.55,1.25,2.6,-9.17),null,{k:'flag',p:[1.25,2.6,-9.17]}],
       ...tur(4.6,T1,1),...tur(-6.6,T2,-1),
       ...[-1,1].flatMap(sd=>[[new THREE.BoxGeometry(.04,.36,.22).rotateY(sd*-.25).translate(sd*1.72,.5,6.3),W],[new THREE.BoxGeometry(.04,.36,.22).rotateY(sd*-.25).translate(sd*1.64,.5,6.65),W],[new THREE.BoxGeometry(.04,.36,.12).rotateY(sd*-.3).translate(sd*1.55,.5,6.95),W],[new THREE.BoxGeometry(.08,.5,.4).rotateY(sd*-.45).translate(sd*1.05,.55,9),'#1c1f22']]),      // hull number and anchors
       [bx(.3,.25,.3,-.5,1.47,8.4),'#1c1f22'],[bx(.3,.25,.3,.5,1.47,8.4),'#1c1f22'],[cy(.12,.12,.5,0,1.62,9.4,8),'#1c1f22'],      // bollards and jack staff
@@ -2970,13 +2988,15 @@ function atliGunner(from,atk){mt.makeTranslation(ATP[0],ATP[1],ATP[2]);mr.makeRo
 let RIFX=null,NORIF=false;const RIFP=new THREE.Matrix4();
 function okcuAt(x,y,z,yaw,from,shoot,ph){const C=CHR.dalgic;if(!C)return;const lowR=(window.RM??'idle')==='low',cl=shoot||lowR?'atk':'idle';     // a marksman on watch holds his rifle at the low ready, muzzle down at the ground ahead; he brings it up only to fire
   if(!shoot){if(lowR)ph=OKP;RIFP.makeRotationX(window.RA??3.1);RIFX=RIFP}
-  vp.set(x,y,z);qt.setFromAxisAngle(UP,yaw+Math.PI/2);mx.compose(vp,qt,vs.set(1.12,1.12,1.12));vs.set(1,1,1);chrPush('dalgic',cl,ph,mx,from,SOLC[clamp(from|0,0,3)]);RIFX=null}
+  // firing he holds the rifle shouldered and steady; each shot only kicks him back a touch (no flapping of the arms)
+  let rc=0;if(shoot){rc=ph<140?1-ph/140:0;ph=OKP}
+  vp.set(x,y,z);qt.setFromAxisAngle(UP,yaw+Math.PI/2);mx.compose(vp,qt,vs.set(1.12,1.12,1.12));vs.set(1,1,1);if(rc){mt.makeTranslation(0,0,-rc*.09);mr.makeRotationX(-rc*.06);mx.multiply(mt).multiply(mr)}chrPush('dalgic',cl,ph,mx,from,SOLC[clamp(from|0,0,3)]);RIFX=null}
 function pushArchers(){if(!CHR.dalgic)return;const T=now();
   for(const D of P)for(const t of D.towers){if(t.type!=='ok'||t.del)continue;const h=t.mesh;if(!h||!h.visible||(h.sy||1)<.999||!h.built)continue;
     if(h.kick>0||(!local(D)&&t.rt))h.shT=T;     // only real shots (or, for another player's tower, a live target in range) raise his rifle; a stale target no longer leaves him miming fire
     const sh=T-(h.shT||-1e9)<1400,e=clamp((T-(h.upT||-1e9))/900,0,1),yw=h.yaw||0,top=(h.tpl&&h.tpl.top)||t.top||6;
-    okcuAt(h.x+Math.cos(yw)*.2,h.y+top-1.28-(1-e)*2.2,h.z-Math.sin(yw)*.2,yw,h.owner,sh,sh?(T/620)%1:T/2600+t.id*.37)}     // he climbs up through the hatch when the tower is done
-  for(let i=0;i<CARCH.length;i++){const A=CARCH[i],D=P[i];if(!A||!D||!D.on||D.dead)continue;const H=achOf(D);for(let j=0;j<4;j++){if(H[j]<=0)continue;const q=A[j],sh=T-(q.shT||-1e9)<900;okcuAt(q.x,q.y,q.z,q.yaw,i,sh,sh?(T/620+j*.21)%1:T/2600+j*.3)}}}
+    okcuAt(h.x+Math.cos(yw)*.2,h.y+top-1.28-(1-e)*2.2,h.z-Math.sin(yw)*.2,yw,h.owner,sh,sh?T-(t.fT||-1e9):T/2600+t.id*.37)}     // he climbs up through the hatch when the tower is done
+  for(let i=0;i<CARCH.length;i++){const A=CARCH[i],D=P[i];if(!A||!D||!D.on||D.dead)continue;const H=achOf(D);for(let j=0;j<4;j++){if(H[j]<=0)continue;const q=A[j],sh=T-(q.shT||-1e9)<900;okcuAt(q.x,q.y,q.z,q.yaw,i,sh,sh?T-(q.shT||-1e9):T/2600+j*.3)}}}
 function chrFlush(){pushArchers();if(KIT){const n=KIT.userData.n,was=KIT.count;KIT.count=n;KIT.visible=n>0;if(n||was)KIT.instanceMatrix.needsUpdate=true;KIT.userData.n=0}if(RIFLE){const n=RIFLE.userData.n,was=RIFLE.count;RIFLE.count=n;RIFLE.visible=n>0;if(n||was)RIFLE.instanceMatrix.needsUpdate=true;RIFLE.userData.n=0}if(HZ)HZ.flush();if(BLOB){BLOB.count=blobN;BLOB.instanceMatrix.needsUpdate=true;blobN=0}for(const k in CHR)for(const cl of Object.values(CHR[k].clips))for(const m of cl){const n=m.userData.n,was=m.count;m.count=n;m.visible=n>0;if(n||was){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}m.userData.n=0}}
 const turnTo=(a,b,m)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+Math.max(-m,Math.min(m,d))};
 let curTA=0,curTA2=0,curRoll=0,curRC=0,curTRD=0,curAm=20;
@@ -3075,6 +3095,7 @@ function drawUnits(rdt){decalTick();for(const k in YARDM){const Y=YARDM[k];if(!Y
       if(sw&&(sw.k==='tur'||sw.k==='tur2')){mt.makeTranslation(sw.p[0],sw.p[1],sw.p[2]);mr.makeRotationY(sw.k==='tur2'?curTA2:curTA);mb.makeTranslation(-sw.p[0],-sw.p[1],-sw.p[2]);m.setMatrixAt(i,mo.copy(mx).multiply(mt).multiply(mr).multiply(mb))}
       else if(sw&&sw.k==='tkg'){mt.makeTranslation(sw.p[0],sw.p[1],sw.p[2]);mr.makeRotationY(curTA);mb.makeTranslation(-sw.p[0],-sw.p[1],-sw.p[2]-curRC);m.setMatrixAt(i,mo.copy(mx).multiply(mt).multiply(mr).multiply(mb))}
       else if(sw&&sw.k==='trd'){mt.makeTranslation(0,0,curTRD);m.setMatrixAt(i,mo.copy(mx).multiply(mt))}
+      else if(sw&&sw.k==='flag'){mt.makeTranslation(sw.p[0],sw.p[1],sw.p[2]);mr.makeRotationY(Math.sin(now()/260+curId*1.7+sw.p[2])*.22+Math.sin(now()/97+curId)*.05);mb.makeTranslation(-sw.p[0],-sw.p[1],-sw.p[2]);m.setMatrixAt(i,mo.copy(mx).multiply(mt).multiply(mr).multiply(mb))}     // a ship's flag streams and flutters on its pole
       else if(sw&&sw.k==='rot'){mt.makeTranslation(sw.p[0],sw.p[1],sw.p[2]);mr.makeRotationY(now()*.07+sw.p[0]);mb.makeTranslation(-sw.p[0],-sw.p[1],-sw.p[2]);m.setMatrixAt(i,mo.copy(mx).multiply(mt).multiply(mr).multiply(mb))}
       else if(sw&&sw.k==='prop'){mt.makeTranslation(sw.p[0],sw.p[1],sw.p[2]);mr.makeRotationZ(now()*.045);mb.makeTranslation(-sw.p[0],-sw.p[1],-sw.p[2]);m.setMatrixAt(i,mo.copy(mx).multiply(mt).multiply(mr).multiply(mb))}
       else if(sw&&atk!=null){
@@ -3293,7 +3314,11 @@ function drawFx(dt){bombsFlush();drawMid(dt);poleUp();waveFlags();
     if(t.kick>0){t.kick=Math.max(0,t.kick-dt*2.5);h.kick=t.kick;h.tpl.hdirty=true}}
   aimRemote(dt);drawSmoke(dt);drawRuin(dt);drawGates(dt);
   drawArchers(dt);
-  for(let i=0;i<KARCH.length;i++){const k=KARCH[i];if(!k)continue;const D=P[i];k.m.visible=!!(D&&D.on&&!D.dead&&D.msState&&csOf(D)[8]<=.5);if(!k.m.visible)continue;
+  for(let i=0;i<KARCH.length;i++){const k=KARCH[i];if(!k)continue;const D=P[i];
+    if(k.rd){const want=D&&D.on&&!D.dead&&(now()-(D.roofDoorT||-1e9)<2200||D.msState===1&&!local(D))?1:0;k.rdo+=(want-k.rdo)*Math.min(1,dt*5);k.rd.rotation.y=k.rd.userData.a0-k.rdo*1.75;k.rd.visible=!(D&&D.dead)&&csOf(D)[8]<=.5}     // the stair-head door swings open for the workers
+    k.m.visible=!!(D&&D.on&&!D.dead&&D.msState&&csOf(D)[8]<=.5);if(!k.m.visible)continue;
+    // while the workers build it the silo collar rises course by course out of the roof; nothing appears all at once
+    {const pr=D.msState===1?clamp(1-(local(D)?D.msT/MS_T:.5),0,1):1,sy=.04+.96*pr;if(k.m.scale.y!==sy){k.m.scale.y=sy;k.m.position.y=k.y0??(k.y0=k.m.position.y)}for(const d of k.doors)d.visible=pr>=.92}
     // the silo's cycle: ready (doors open, the nose just showing), fired (the missile climbs out, the doors shut), reloading (a new one is raised), ready again
     const T=(now()-k.fireT)/1000,CD=FUZE_CD,built=D.msState===2;let open,my;
     if(!built){open=0;my=-5.6}else if(T<.7){open=1;my=-3.6+T*T/.49*7}else if(T<1.8){open=1-(T-.7)/1.1;my=-5.6}else if(T<CD-1.4){open=0;my=-5.6}else if(T<CD){const e=(T-CD+1.4)/1.4;open=Math.min(1,e*2);my=-5.6+2*e}else{open=1;my=-3.6}
@@ -3398,9 +3423,11 @@ function bridgeSpot(p){const r=bridgeSpot0(p);return r?trimSpan(r):null}
 function bridgeSpot0(p){
   if(DUEL){const c=p.x<0?-48:48;if(Math.abs(p.x-c)>18||Math.abs(p.z)>64)return null;const a={x:c-24,z:Math.round(p.z)},b={x:c+24,z:a.z};
     if(shoreOf(a.x,a.z)<WL+3||shoreOf(b.x,b.z)<WL+3||DBR.some(o=>Math.abs(o.a.z-a.z)<14&&Math.sign(o.a.x)===Math.sign(c))||bridges.some(o=>Math.min(segD(a.x,a.z,o),segD(b.x,b.z,o))<16))return null;return{a,b}}
-  const hor=Math.abs(p.x-rvW(p.z))<RIVER+WL+4&&Math.abs(p.z)>30,ver=Math.abs(p.z-rvW(-p.x))<RIVER+WL+4&&Math.abs(p.x)>30;if(!hor&&!ver)return null;
-  const z0=Math.round(p.z),x0=Math.round(p.x),wh=hor?rvW(z0):rvW(-x0);const a=hor?{x:Math.round(wh-23),z:z0}:{x:x0,z:Math.round(wh-23)},b=hor?{x:Math.round(wh+23),z:z0}:{x:x0,z:Math.round(wh+23)};
-  if(shoreOf(a.x,a.z)<WL+3||shoreOf(b.x,b.z)<WL+3)return null;
+  const hor=Math.abs(p.x-rvW(p.z))<RIVER+WL+22&&Math.abs(p.z)>30,ver=Math.abs(p.z-rvW(-p.x))<RIVER+WL+22&&Math.abs(p.x)>30;if(!hor&&!ver)return null;
+  // the span reaches out from the channel's middle until it finds firm ground on both banks, however wide the water is there
+  const z0=Math.round(p.z),x0=Math.round(p.x),wh=hor?rvW(z0):rvW(-x0),at=o=>hor?{x:Math.round(wh+o),z:z0}:{x:x0,z:Math.round(wh+o)},firm=q=>shoreOf(q.x,q.z)>=WL+3;
+  let oa=-10,ob=10;while(oa>-60&&!firm(at(oa)))oa-=1;while(ob<60&&!firm(at(ob)))ob+=1;const a=at(oa-2),b=at(ob+2);
+  if(!firm(a)||!firm(b)||ob-oa>110)return null;
   if(bridges.some(o=>Math.min(segD(a.x,a.z,o),segD(b.x,b.z,o))<16))return null;
   return{a,b};
 }
@@ -3578,7 +3605,16 @@ function drawWind(T){const far=clamp((view.d-120)/140,0,1);if(!WINDM){const g=ne
     for(let k=0;k<12;k++){const ox=Math.sin(k*12.9+gst)*55,oz=Math.cos(k*7.3+gst*2)*28,run=((T*(30+k%5*6)+k*37)%90)-45,x=cx-wz*ox+wx*(oz+run),z=cz+wx*ox+wz*(oz+run),a=life*Math.sin(Math.PI*((run+45)/90));if(a<.05)continue;
       qr.setFromAxisAngle(UP,Math.atan2(wx,wz));mt.compose(vp.set(x,26+(k%4)*5,z),qr,vs.set(.5+a*.5,1,(18+k%3*10)*a));WINDM.setMatrixAt(n++,mt)}}
   vs.set(1,1,1);WINDM.count=n;WINDM.instanceMatrix.needsUpdate=true}
+// every blast is felt by the land around it: trees are thrown down away from it, big ones break rocks, flag poles snap, felled trunks are split.
+// (It runs wherever the crater is made, and craters are shared, so every screen sees the same damage)
+function blastProps(x,z,r){const mr=mapRx;mapRx=true;try{
+  for(const p of PROPS){if(!p.alive||Math.abs(p.x-x)>r+2||Math.abs(p.z-z)>r+2)continue;const d=Math.hypot(p.x-x,p.z-z);if(p.k.startsWith('rock')){if(r>=2.3&&d<r*.55+(p.rr||p.s)*.5)breakProp(p,x,z)}else if(d<r+.9)breakProp(p,x,z)}
+  for(const O of P){const SG=SITES[O.seat]&&SITES[O.seat].rallyG;if(!SG||!SG.userData.poles)continue;for(const fg of SG.userData.poles)if(fg&&!fg.userData.down&&Math.hypot(fg.position.x-x,fg.position.z-z)<r+.6)poleSmash(fg,fg.position.x,fg.position.z)}
+  if(MIDV&&!MIDV.down&&Math.hypot(MID.x-x,MID.z-z)<r+1)midPoleKnock({x:MID.x,z:MID.z});
+  for(const g of LOGS){if(g.flat)continue;const dx=x-g.x,dz=z-g.z,a=dx*g.ux+dz*g.uz;if(a<-r||a>g.len+r)continue;if(Math.hypot(dx-g.ux*clamp(a,0,g.len),dz-g.uz*clamp(a,0,g.len))<r)logCrush({x:g.x+g.ux*clamp(a,0,g.len),z:g.z+g.uz*clamp(a,0,g.len)},true)}
+  OBST=null}finally{mapRx=mr}}
 function crater(x,z,r,remote){
+  try{blastProps(x,z,r)}catch(e){}
   if(shoreOf(x,z)<WL-1.2||onDeck(x,z))return;
   for(let k=0;k<4;k++){const w=RWY[k];if(!w)continue;const dx=x-w.c.x,dz=z-w.c.z;if(Math.abs(dx*w.ux+dz*w.uz)<w.len/2+r&&Math.abs(-dx*w.uz+dz*w.ux)<6+r)return}     // a runway cracks (its own decals) instead of the ground under it caving in     // on a beach the hole goes below the waterline and the sea runs into it
   sinkGround(x,z,r);anyCrater=true;clearProps(x,z,r+1.6);tuftsOff(x,z,r+1.2);debris(x,z,r);
@@ -3653,10 +3689,10 @@ let OBST=null,obstT=-1e9;
 function obstacles(){if(OBST&&now()-obstT<1200)return OBST;obstT=now();const o=[];
   for(const p of PROPS)if(p.alive){const rk=p.k.startsWith('rock');o.push({p,tree:!rk,x:p.x,z:p.z,r:rk?p.s*1.05:p.k==='broad'?.75:.6,h:rk?p.s*1.4:7*p.s,cr:rk?p.s*1.2:p.k==='broad'?3*p.s:2.2*p.s})}
   for(const D of P){if(!D.on)continue;for(const t of D.towers)o.push({x:t.x,z:t.z,r:t.type==='duvar'?WALL*.62:t.type==='ok'?2.3:2.6,h:t.type==='duvar'?2.5:(t.top||6)+3});
-    const c=castlePos(D.seat);o.push({x:c.x,z:c.z,r:0,cs:D.seat});
+    const c=castlePos(D.seat);o.push({x:c.x,z:c.z,r:0,cs:D.seat});{const a=CANG[D.seat];for(const[lx,lz]of[[CH,CH],[-CH,CH],[CH,-CH],[-CH,-CH]])o.push({x:c.x+lx*Math.cos(a)-lz*Math.sin(a),z:c.z+lx*Math.sin(a)+lz*Math.cos(a),r:2.35,h:9,ct:1})}     // the round corner towers stand out past the walls
     const R=RALLY[D.seat],SG=SITES[D.seat]&&SITES[D.seat].rallyG;if(R)for(let i=0;i<5;i++){const fg=SG&&SG.userData.poles&&SG.userData.poles[i];if(fg&&fg.userData.down)continue;const a=i/5*6.283+.4;o.push({x:R.x+Math.cos(a)*13,z:R.z+Math.sin(a)*13,r:.3,h:4.2,pole:fg})}
     const S=SITES[D.seat],d=DOCK[D.seat];if(S&&S.dk&&S.dk.visible&&d){const ca=Math.cos(d.ang),sa=Math.sin(d.ang),w=(lx,lz,r,sea)=>o.push({x:d.land.x+lx*ca+lz*sa,z:d.land.z-lx*sa+lz*ca,r,sea});
-      w(5.5,-3.5,3.3);w(10.5,-3.5,3.3);o[o.length-1].h=o[o.length-2].h=6.5;w(11.2,-8.3,1.6);w(11.2,-10.7,1.6);w(4.8,1.5,1.1);w(11,1.2,.7);w(3.6,-8,.3);w(3.6,14,.3);
+      o.push({x:d.land.x+8*ca-3.5*sa,z:d.land.z-8*sa-3.5*ca,r:4.8,rect:[3.55,3.05,d.ang],h:6.2});     // the shed, exactly its walls
       for(const x of[-10.4,-3.6])for(const z of[-1,11])w(x,z,.45);for(const x of[-9.7,-4.3])for(const z of[-1,3,7,11])w(x,z,.55,true);
       for(const z of[-2,2.5,7,11.5,16])w(0,z,3.7,true)}}
   return OBST=o}
@@ -3666,19 +3702,34 @@ function barrelHit(u,x,z,a){const sa=Math.sin(a),ca=Math.cos(a),y0=(u.tly??unitY
   for(const k of[3.3,4.6,5.8]){const px=x+sa*k,pz=z+ca*k;
     for(const o of obstacles()){if(o.sea)continue;
       if(o.cs!=null){const cc=castlePos(o.cs),an=CANG[o.cs],dx=px-cc.x,dz=pz-cc.z;if(Math.max(Math.abs(dx*Math.cos(an)+dz*Math.sin(an)),Math.abs(-dx*Math.sin(an)+dz*Math.cos(an)))<CH+.4&&y0<heightAt(cc.x,cc.z)+KH+2)return true;continue}
+      if(o.rect){if(rectIn(o,px,pz,.15)&&y0<heightAt(o.x,o.z)+o.h)return true;continue}
       if(o.p&&!o.tree)continue;if(Math.abs(px-o.x)>4||Math.abs(pz-o.z)>4)continue;const d=Math.hypot(px-o.x,pz-o.z);
       if(o.tree){if(d<o.r+.25&&o.p.alive){breakProp(o.p,x,z);OBST=null;fxAt(ME,o.x,o.z,'vur')}continue}
       if(o.pole||!o.h)continue;if(d<o.r+.2&&y0<heightAt(o.x,o.z)+o.h)return true}}
   return false}
-function pushOut(u,x,z,dt=.05){const ur=DRIVE[u.type].ur;if(!ur&&u.type!=='gemi')return{x,z};const sea=u.type==='gemi',R0=sea?5:ur;
-  for(const o of obstacles()){
-    if(o.cs!=null){if(sea)continue;const a=CANG[o.cs],dx=x-o.x,dz=z-o.z,lx=dx*Math.cos(a)+dz*Math.sin(a),lz=-dx*Math.sin(a)+dz*Math.cos(a),E=CH+1.3+ur;     // the castle is a square of walls
-      if(Math.abs(lx)<E&&Math.abs(lz)<E){let nx=lx,nz=lz;if(E-Math.abs(lx)<E-Math.abs(lz))nx=Math.sign(lx||1)*E;else nz=Math.sign(lz||1)*E;x=o.x+nx*Math.cos(a)-nz*Math.sin(a);z=o.z+nx*Math.sin(a)+nz*Math.cos(a)}continue}
-    if(o.sea&&!sea)continue;if(sea&&!o.sea)continue;if(o.tree&&u.type==='koc')continue;
-    if(u.jumpT>0&&o.h!=null&&o.h<=2.7)continue;     // a horse in the air clears low rocks and walls
-    if(o.pole&&u.type==='koc'){if(Math.hypot(x-o.x,z-o.z)<ur+.6)poleKnock({x,z});continue}     // a tank snaps a banner pole and rolls over it
-    if(o.p&&!o.tree&&u.type==='koc'){if(Math.hypot(x-o.x,z-o.z)<o.r+ur&&Math.random()<dt*5)burst(o.x,heightAt(o.x,o.z)+o.p.s*.8,o.z,2,['#8f8a7c','#6e6a60'],3,.4,.15);continue}     // a rock: the tank climbs up over it
-    const dx=x-o.x,dz=z-o.z,m=o.r+R0,d=Math.hypot(dx,dz);if(d<m&&d>1e-4){x=o.x+dx/d*m;z=o.z+dz/d*m}}
+// a driven vehicle is as big as it looks: its hull is a chain of circles from tail to bow, and none of them may pass into a wall, a tower,
+// a building, a rock or a tree trunk. A tank snaps poles and climbs rocks; everything else simply stops it
+// a rectangular building (hw × hd, turned by ang): is a point within m of it, and where is the nearest point outside
+function rectIn(o,x,z,m){const[hw,hd,a]=o.rect,c=Math.cos(a),s=Math.sin(a),dx=x-o.x,dz=z-o.z,lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)<hw+m&&Math.abs(lz)<hd+m}
+function rectOut(o,x,z,m){const[hw,hd,a]=o.rect,c=Math.cos(a),s=Math.sin(a),dx=x-o.x,dz=z-o.z;let lx=dx*c-dz*s,lz=dx*s+dz*c;const ex=hw+m,ez=hd+m;if(Math.abs(lx)>=ex||Math.abs(lz)>=ez)return null;
+  if(ex-Math.abs(lx)<ez-Math.abs(lz))lx=Math.sign(lx||1)*ex;else lz=Math.sign(lz||1)*ez;return{x:o.x+lx*c+lz*s,z:o.z-lx*s+lz*c}}
+const BODY={koc:[[-2.2,1.55],[-.75,1.7],[.75,1.7],[2.2,1.55],[3.1,.9]],atli:[[-1.9,1.25],[-.6,1.4],[.6,1.4],[1.9,1.2],[2.75,.7]],piyade:[[0,.55]]};
+function pushOut(u,x,z,dt=.05){const ur=DRIVE[u.type].ur;if(!ur&&u.type!=='gemi')return{x,z};const sea=u.type==='gemi';
+  const B=sea?[[-6,4.6],[0,5],[6,4.6]]:BODY[u.type]||[[0,ur]],h=u.hd2??u.dir??0,fx=Math.sin(h),fz=Math.cos(h),obs=obstacles();
+  for(let it=0;it<3;it++){let moved=false;
+    for(const[off,R0]of B){let cx=x+fx*off,cz=z+fz*off;const c0x=cx,c0z=cz;
+      for(const o of obs){
+        if(o.cs!=null){if(sea)continue;const a=CANG[o.cs],dx=cx-o.x,dz=cz-o.z,lx=dx*Math.cos(a)+dz*Math.sin(a),lz=-dx*Math.sin(a)+dz*Math.cos(a),E=CH+CWALL+R0;     // the castle: a square of walls with round towers at its corners
+          if(Math.abs(lx)<E&&Math.abs(lz)<E){let nx=lx,nz=lz;if(E-Math.abs(lx)<E-Math.abs(lz))nx=Math.sign(lx||1)*E;else nz=Math.sign(lz||1)*E;cx=o.x+nx*Math.cos(a)-nz*Math.sin(a);cz=o.z+nx*Math.sin(a)+nz*Math.cos(a)}continue}
+        if(o.sea&&!sea)continue;if(sea&&!o.sea)continue;
+        if(o.rect){const q=rectOut(o,cx,cz,R0);if(q){cx=q.x;cz=q.z}continue}
+        if(Math.abs(cx-o.x)>o.r+R0+.5||Math.abs(cz-o.z)>o.r+R0+.5)continue;
+        if(o.tree&&u.type==='koc')continue;     // a tank knocks a tree down (driveRam) instead of stopping at it
+        if(o.pole&&u.type==='koc'){if(Math.hypot(cx-o.x,cz-o.z)<R0+.4)poleKnock({x:cx,z:cz});continue}
+        if(o.p&&!o.tree&&u.type==='koc')continue;     // a rock: the tank climbs it and breaks it
+        const dx=cx-o.x,dz=cz-o.z,m=o.r+R0,d=Math.hypot(dx,dz);if(d<m&&d>1e-4){cx=o.x+dx/d*m;cz=o.z+dz/d*m}}
+      if(cx!==c0x||cz!==c0z){x+=cx-c0x;z+=cz-c0z;moved=true}}
+    if(!moved)break}
   return{x,z}}
 function planeDrive(D,u,dt){const C=DRIVE.ucak,me=DRV&&DRV.u===u;let jx=me?DRV.jx:0,jy=me?DRV.jy:0;
   if(me){if(keys.has('a')||keys.has('arrowleft'))jx=-1;else if(keys.has('d')||keys.has('arrowright'))jx=1;if(keys.has('w')||keys.has('arrowup'))jy=-1;else if(keys.has('s')||keys.has('arrowdown'))jy=1;DRV.cd=Math.max(0,DRV.cd-dt);if(keys.has(' ')&&DRV.cd<=0)driveFire();driveThreat(D,u,dt)}
@@ -3697,7 +3748,8 @@ function droneCrash(D,u){const y=u.alt,gnd=surfaceY(u.x,u.z);if(y<gnd+.35)return
   for(const p of PROPS){if(!p.alive||Math.abs(p.x-u.x)>5||Math.abs(p.z-u.z)>5)continue;const d=Math.hypot(p.x-u.x,p.z-u.z);if(p.k.startsWith('rock')){if(d<p.s*1.1+.4&&y<p.y+p.s*1.3+.4)return true;continue}
     if(d<.6*p.s+.35&&y<p.y+6.5*p.s)return true;const cr=(p.k==='broad'?2.6:p.k.startsWith('pine')?1.7:p.k==='dead'?.9:2.1)*p.s,cy=p.y+(p.k.startsWith('pine')?3.6:4.6)*p.s;if(Math.hypot(d,(y-cy)*(p.k.startsWith('pine')?.55:.9))<cr)return true}
   for(const g of LOGS){const dx=u.x-g.x,dz=u.z-g.z,a=clamp(dx*g.ux+dz*g.uz,0,g.len);if(Math.hypot(dx-g.ux*a,dz-g.uz*a)<g.r+1.4&&y<heightAt(u.x,u.z)+g.r*2+(g.f?1.6:.4))return true}
-  for(const o of obstacles()){if(o.sea)continue;if(o.cs!=null){const cc=castlePos(o.cs),an=CANG[o.cs],dx=u.x-cc.x,dz=u.z-cc.z;if(Math.max(Math.abs(dx*Math.cos(an)+dz*Math.sin(an)),Math.abs(-dx*Math.sin(an)+dz*Math.cos(an)))<CH+.5&&y<heightAt(cc.x,cc.z)+KH+3.5)return true;continue}
+  for(const o of obstacles()){if(o.sea)continue;if(o.cs!=null){const cc=castlePos(o.cs),an=CANG[o.cs],dx=u.x-cc.x,dz=u.z-cc.z,m=Math.max(Math.abs(dx*Math.cos(an)+dz*Math.sin(an)),Math.abs(-dx*Math.sin(an)+dz*Math.cos(an))),h0=heightAt(cc.x,cc.z);if(m<CH+CWALL+.4&&m>CH-1.2&&y<h0+5.4||m<K_IN+.7&&y<h0+KH+1.6)return true;continue}     // the walls and the keep are solid; the open yard between them is not
+    if(o.rect){if(rectIn(o,u.x,u.z,.4)&&y<heightAt(o.x,o.z)+o.h)return true;continue}
     if(o.p||Math.abs(o.x-u.x)>6||Math.abs(o.z-u.z)>6)continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(o.pole){if(d<.6&&y<heightAt(o.x,o.z)+5.4)return true;continue}if(o.h&&d<o.r+.3&&y<heightAt(o.x,o.z)+o.h+.3)return true}
   for(const E of P){if(!E.on)continue;const lo=local(E);for(const o of lo?E.units:E.remote.values()){if(o===u||(lo?o.done||o.hp<=0:o.fl&2)||allied(o.from,u.from))continue;const ox=lo?o.x:o.x,oz=lo?o.z:o.z;if(Math.abs(ox-u.x)>6||Math.abs(oz-u.z)>6)continue;
     if(naval(o.type)){if(o.type!=='denizalti'&&Math.hypot(ox-u.x,oz-u.z)<4.6&&y<5)return true;continue}if(o.type==='balon'){const by=(lo?(o.balt??20):(o.y??20))+4.2;if(Math.hypot(ox-u.x,oz-u.z,(by-y)*.8)<3.9||Math.hypot(ox-u.x,oz-u.z)<1.6&&y<by-3.5&&y>by-9.5)return true;continue}if(o.type==='drone'){const oy=lo?(o.alt??DRONE_ALT):(o.y??DRONE_ALT);if(Math.hypot(ox-u.x,oz-u.z,oy-y)<1.6)return true;continue}if(flies(UNITS[o.type]))continue;if(Math.hypot(ox-u.x,oz-u.z)<(o.type==='koc'?3:1.6)&&y<Math.max(heightAt(ox,oz),0)+(o.type==='koc'?3.4:2.6))return true}}
@@ -3749,7 +3801,7 @@ function driveThreat(D,u,dt){const Y=UNITS[u.type].yol,uy=u.type==='ucak'||u.typ
     for(const t of E.towers){const T=TOWERS[t.type];if(!T||T.duvar||(t.bt>0&&!t.up)||(t.mesh&&t.mesh.sy<1))continue;
       if(u.type==='gemi'?!T.gemi:Y==='ucak'?!T.ucak:Y==='hava'?!T.hava:!T.yer)continue;
       const r=u.type==='gemi'?shipR(t):T.menzil+(t.lvl-1)*3,d=Math.hypot(u.x-t.x,u.z-t.z);if(d>r)continue;
-      t.dcd=(t.dcd||0)-dt;t.yaw=turnTo(t.yaw||0,Math.atan2(-(u.z-t.z),u.x-t.x),(HEAD[t.type]?HEAD[t.type].rate:6)*dt);t.rt={x:u.x,z:u.z};if(t.dcd>0)continue;t.dcd=1/T.hiz;t.kick=t.type==='ok'?.25:.4;const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
+      t.dcd=(t.dcd||0)-dt;t.yaw=turnTo(t.yaw||0,Math.atan2(-(u.z-t.z),u.x-t.x),(HEAD[t.type]?HEAD[t.type].rate:6)*dt);t.rt={x:u.x,z:u.z};if(t.dcd>0)continue;t.dcd=1/T.hiz;t.kick=t.type==='ok'?.25:.4;t.fT=now();const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
       if(t.type==='top'){const dur=.35+d/55;shell(null,t.x,gy,t.z,u.x,u.z,dur,.4+d*.07,'art',(x,z)=>{if(Math.hypot(u.x-x,u.z-z)<5)u.hp-=dmg;explode(x,z,1.1)},u.type==='gemi'?.6:null)}
       else if(TOWERS[t.type].gudumlu){homing(D,t.x,gy+.6,t.z,u,dmg);fxAt(ME,t.x,t.z,'roket')}     // a rocket you can watch come for you, smoke trail and all
       else{tracer(t.x,gy,t.z,u.x,uy,u.z,.08);u.hp-=dmg;fxAt(ME,t.x,t.z,t.type==='hava'?'flak':'okcu');fxAt(ME,u.x,u.z,t.type==='ok'?'okcu':'flak');if(t.type!=='ok')boom(u.x,uy,u.z,1.2,'#ffb060')}}
@@ -4231,7 +4283,7 @@ function mkSettings(){
    ['Ships','Shipyard first, then Ship. Tap your ship and draw where it goes, or tap an enemy to fight it.'],
    ['Bomber','Runway first, then Plane. Drag the bomb line anywhere over the enemy base and turn it any way; the bombs land on the red dots. A bomber that lands back home returns a third of its price.'],
    ['Drone','Cheap and fast: it flies low at whatever you send it to and blows up when it hits. It can also be locked onto an enemy balloon or drone. In close-up it hovers until you push: stick or W / S flies forward and back, A / D turns, ▲ ▼ or R / F climbs and sinks. It goes off when it hits something, or when you press the button.'],
-   ['Raider','A fast hovercraft with twin machine guns. It goes anywhere on land or open sea, hits and runs, and races home to mend when badly hurt. In close-up its guns turn wherever you look.'],
+   ['Raider','A fast hovercraft with twin machine guns. It goes anywhere on land or open sea, hits and runs; yours never turn back on their own (send a hurt one to the muster field to mend it). In close-up its guns turn wherever you look.'],
    ['Close-up','The Near – Far slider at the top right sets how close the camera sits behind your unit; your choice is remembered.'],
    ['Tank','Expensive and slow, but it shells towers, castles and soldiers from range. It knocks trees down the way it hits them and crushes the trunks, snaps flag poles, climbs onto rocks and breaks them soon after, and wades a little way into shallow water.'],
    ['Careful','Bombs, shells and drone blasts hurt everything under them: your own troops, towers, runway and shipyard too. Nothing on the map mends itself: craters, tracks, felled trees and broken poles stay.'],
@@ -4251,7 +4303,7 @@ function mkSettings(){
    ['Gemi','Önce Tersane, sonra Gemi. Gemine dokunup yol çiz ya da bir düşmana dokunup onunla savaştır.'],
    ['Uçak','Önce Pist, sonra Uçak. Bomba hattını düşman üssünde istediğin yere sürükle, istediğin yöne çevir; bombalar kırmızı noktalara düşer. Uçak sağ salim pistine dönerse fiyatının üçte biri geri gelir.'],
    ['Drone','Ucuz ve hızlı: neye gönderirsen alçaktan ona uçar, çarpınca patlar. Düşman balonuna ya da drone’una da kilitlenir. Yakın bakışta sen itmedikçe havada durur: çubuk ya da W / S ileri geri uçurur, A / D döndürür, ▲ ▼ ya da R / F yükseltir alçaltır. Bir şeye çarpınca ya da düğmeye basınca patlar.'],
-   ['Akıncı','Çift makineli tüfekli hızlı hava yastıklı araç. Karada da açık denizde de her yere gider, vurup kaçar, ağır yaralanınca onarılmak için birlik alanına döner. Yakın bakışta silahı nereye bakarsan oraya döner.'],
+   ['Akıncı','Çift makineli tüfekli hızlı hava yastıklı araç. Karada da açık denizde de her yere gider, vurup kaçar; senin Akıncıların sen göndermedikçe geri dönmez (yaralıysa birlik alanına gönderip iyileştirebilirsin). Yakın bakışta silahı nereye bakarsan oraya döner.'],
    ['Yakın bakış','Sağ üstteki Yakın – Uzak çubuğuyla kameranın birliğe ne kadar yakın duracağını seçersin; seçimin hatırlanır.'],
    ['Tank','Pahalı ve yavaş ama uzaktan ateş eder: kuleleri, kaleyi ve askerleri vurur. Ağaçları çarptığı yöne devirir, gövdeleri ezip parçalar, bayrak direklerini kırar, kayaya çıkar ve az sonra kırar, sığ suya biraz girer.'],
    ['Dikkat','Bombalar, top mermileri ve drone patlamaları altındaki her şeye zarar verir: senin askerlerine, kulelerine, pistine ve tersanene de. Haritada hiçbir şey kendiliğinden düzelmez: çukurlar, izler, devrik ağaçlar ve kırık direkler kalır.'],
@@ -4546,6 +4598,12 @@ function tutSteps(){
     hint:()=>{const f=foeHere();if(f.length&&!ME.units.some(u=>u.from===0&&POP[u.type]&&!u.done&&u.hp>0)){for(let i=0;i<4;i++)muster(ME,'atli');tutFlags.lockSel()}if(SEL.length)return{h:TL('Şimdi kırmızı düşman askerlerinden birine dokun.','Now tap one of the red enemy soldiers.'),spot:f[0]?{x:f[0].x,z:f[0].z,red:1}:null};
       if(!f.length)return{h:TL('Düşmanlar yenildi!','The enemies are beaten!')};if(tutFlags.lockSel&&!tutFlags.reSel){tutFlags.reSel=1;tutFlags.lockSel();return{h:''}}return{h:TL('Parlayan Seç düğmesine bas, sonra parmağını sürükleyip askerlerinin etrafına kare çiz.','Press the glowing Select button, then drag a box round your soldiers.'),g:'#bSec',spot:RALLY[0]}},
     done:()=>!foeHere().length},
+   {t:TL('Ortayı al','Take the centre'),x:TL('Haritanın ortasında altın bir halka var. İçinde düşmansız duran askerlerin sana sürekli altın kazandırır; düşman gelirse halkayı savunmalısın. Askerlerini seçip halkanın içine dokun.','In the middle of the map is a golden ring. While your troops stand in it with no enemy among them, they keep earning you gold; if the enemy comes, hold it. Pick your troops and tap inside the ring.'),tab:'a',
+    go:()=>{const R=atRally();let n=0;for(const k in R)n+=R[k].length;if(n<2)for(let i=0;i<3;i++)muster(ME,'atli')},
+    hint:()=>{if(midCnt&&midCnt[0]>0)return{h:TL('Askerlerin halkada! Sol üstte “Merkez senin” yazınca altın gelmeye başlar.','Your troops are in the ring! When the top left says “Centre is yours”, gold starts coming in.'),spot:MID};
+      if(SEL.length)return{h:TL('Şimdi ortadaki altın halkanın içine dokun.','Now tap inside the golden ring in the middle.'),spot:MID,look:[MID.x,MID.z,150]};
+      if(!$('rallyP').hidden)return{h:TL('Seç ve gönder’e bas.','Press Pick and send.'),g:'#rallyP .go'};return{h:TL('Parlayan Ordu düğmesine bas.','Press the glowing Army button.'),g:'#bBirlik',spot:MID}},
+    done:()=>midOwn===0||(midCnt&&midCnt[0]>=2)},
    {t:TL('Saldır','Attack'),x:TL('Birlik alanındaki askerlerini düşman kalesine gönder. Askerler kalenin kapılarından saldırır. Çizdiğin yolu beğenmezsen parmağını kaldırmadan ekranın üstünde çıkan kırmızı ✕ alanına götür, çizgi bozulur.','Send the soldiers on your muster field at the enemy castle. They attack through its gates. Don’t like the line you drew? Keep your finger down and drag it to the CANCEL box at the top of the screen.'),tab:'a',
     hint:()=>{if(SEL.length)return{h:TL('Şimdi yeşil halkadaki düşman kalesine dokun.','Now tap the enemy castle in the green ring.'),spot:c1,look:[c1.x-30,c1.z,170]};
       {const R=atRally();let n=0;for(const k in R)n+=R[k].length;if(!n&&!SEL.length)return{h:TL('Birlik alanında askerin kalmadı. Parlayan Akıncı düğmesine bas.','No troops left on the muster field. Press the glowing Raider button.'),g:'#gAtk [data-k=atli]',spot:RALLY[0]}}
@@ -4722,4 +4780,4 @@ await (async function warmUp(){
   for(const T of TPL.values())T.dirty=T.mem=true;
 })();
 requestAnimationFrame(frame);
-window.__O={THREE,LAUNCH,LOGS,setOKP:v=>{OKP=v},YARDM,launchFx,get KARCH(){return KARCH},get CARCH(){return CARCH},scene,makeTowerModel,dropModel,towerTpl,TPL,get CHR(){return CHR},polyPath,get midOwn(){return midOwn},MID,BDEB,parkPlane,rAt,get KARA(){return typeof KARA!=='undefined'&&KARA},muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,DRIVE,tutGo,tidyRoute,get TS(){return TS},syncCmd,seaOnScreen,worldAt};
+window.__O={bridgeSpot,THREE,CANG,LAUNCH,LOGS,obstacles,CH,CWALL,K_IN,setOKP:v=>{OKP=v},YARDM,launchFx,get KARCH(){return KARCH},get CARCH(){return CARCH},scene,makeTowerModel,dropModel,towerTpl,TPL,get CHR(){return CHR},polyPath,get midOwn(){return midOwn},MID,BDEB,parkPlane,rAt,get KARA(){return typeof KARA!=='undefined'&&KARA},muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,DRIVE,tutGo,tidyRoute,get TS(){return TS},syncCmd,seaOnScreen,worldAt};
