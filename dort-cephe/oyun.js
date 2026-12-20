@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261220a';
+import {SES} from './ses.js?v=20261220b';
 import {loadHorses} from './meydan/at.js?v=20261213c';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
@@ -12,7 +12,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=1000,HOARD0=1200,HOARD1=2000,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='73';
+let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='74';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2,drone:.2}}
@@ -150,6 +150,10 @@ function baseHeight(x,z){
   return y;
 }
 const bridges=[];
+// a unit on a bridge keeps between its parapets: its own half-width inside the deck edge, so nothing pokes through the stone
+const BRHW={koc:2,atli:1.7,isci:.55};
+function brClamp(u){const list=DUEL?DBR:bridges;if(!list||!list.length)return;for(const b of list){if(b.down&&DUEL)continue;const dx=b.b.x-b.a.x,dz=b.b.z-b.a.z,L2=dx*dx+dz*dz,t=((u.x-b.a.x)*dx+(u.z-b.a.z)*dz)/L2;if(t<.01||t>.99)continue;const L=Math.sqrt(L2),nx=-dz/L,nz=dx/L,o=(u.x-b.a.x)*nx+(u.z-b.a.z)*nz;if(Math.abs(o)>BRW+1)continue;
+  const lim=BRW-(BRHW[u.type]??.7);if(Math.abs(o)>lim){const c=clamp(Math.sign(o)*lim-o,-.35,.35);u.x+=nx*c;u.z+=nz*c}return}}
 const segD=(x,z,b)=>{const dx=b.b.x-b.a.x,dz=b.b.z-b.a.z,t=clamp(((x-b.a.x)*dx+(z-b.a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-b.a.x-dx*t,z-b.a.z-dz*t)};
 const onBridge=(x,z)=>bridges.some(b=>segD(x,z,b)<3.6);
 const onDeck=(x,z)=>{if(KARA)return onBridge(x,z);if(DUEL)return onDeckFixed(x,z)||onBridge(x,z);return onBridge(x,z)};
@@ -279,7 +283,7 @@ const AID=80;
 // ---------- the centre ----------
 // like the middle of a chessboard: the side whose soldiers stand in the golden ring at the centre of the map, with no enemy among them, draws gold from it.
 // It is the only gold that keeps coming, and it has to be held by force
-const MID={x:0,z:0,r:DUEL?17:21},MID_RATE=6;
+const MID={x:0,z:0,r:DUEL?21:21},MID_RATE=6;
 let midOwn=-1,midAcc=0,midCnt=[0,0,0,0];
 const midOn=()=>!TUT&&!KARA&&(DUEL||!fountainDown);
 const inMid=(x,z)=>Math.hypot(x-MID.x,z-MID.z)<MID.r;
@@ -934,16 +938,16 @@ function poleKnock(u){for(const O of P){if(!O.on)continue;const R=RALLY[O.seat],
   for(let i=0;i<SG.userData.poles.length;i++){const fg=SG.userData.poles[i];if(!fg||fg.userData.down)continue;const x=fg.position.x,z=fg.position.z,dx=x-u.x,dz=z-u.z;if(dx*dx+dz*dz>3.2*3.2)continue;
     poleSmash(fg,x,z)}}midPoleKnock(u)}
 // a flag pole a tank runs into snaps: the pole and cloth go to pieces, a splintered stump stays for the rest of the match
-function poleSmash(fg,x,z){fg.userData.down=now();const y=heightAt(x,z);for(const c of fg.children)if(c.position.y>.5)c.visible=false;burst(x,y+2.5,z,16,['#8a8f96','#5a5f66','#c9a443'],7,1.6,.2);burst(x,y+4,z,10,[fg.userData.col||'#d33','#eee'],5,1.3,.22);puff(x,y+1,z,1.4,1.4,.6,.5,.5);fxAt(ME,x,z,'vur');
+function poleSmash(fg,x,z){fg.userData.down=now();if(!mapRx)MAPQ.push([-2,Math.round(x*10),Math.round(z*10)]);const y=heightAt(x,z);for(const c of fg.children)if(c.position.y>.5)c.visible=false;burst(x,y+2.5,z,16,['#8a8f96','#5a5f66','#c9a443'],7,1.6,.2);burst(x,y+4,z,10,[fg.userData.col||'#d33','#eee'],5,1.3,.22);puff(x,y+1,z,1.4,1.4,.6,.5,.5);fxAt(ME,x,z,'vur');
   const st=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.6,6),IRONM);st.position.set(0,.5,0);st.rotation.z=.35;fg.add(st);OBST=null}
-function midPoleKnock(u){if(!MIDV||!MIDV.pole||MIDV.down)return;const dx=u.x-MID.x,dz=u.z-MID.z;if(dx*dx+dz*dz>2.6*2.6)return;MIDV.down=true;const y=heightAt(MID.x,MID.z);for(const m of MIDV.pole)m.visible=false;burst(MID.x,y+4,MID.z,22,['#5a4630','#8a6440','#ffd84a','#efe3c2'],8,1.8,.24);puff(MID.x,y+1,MID.z,1.8,1.6,.6,.5,.6);fxAt(ME,MID.x,MID.z,'vur');
+function midPoleKnock(u){if(!MIDV||!MIDV.pole||MIDV.down)return;const dx=u.x-MID.x,dz=u.z-MID.z;if(dx*dx+dz*dz>2.6*2.6)return;MIDV.down=true;if(!mapRx)MAPQ.push([-1,0,0]);const y=heightAt(MID.x,MID.z);for(const m of MIDV.pole)m.visible=false;burst(MID.x,y+4,MID.z,22,['#5a4630','#8a6440','#ffd84a','#efe3c2'],8,1.8,.24);puff(MID.x,y+1,MID.z,1.8,1.6,.6,.5,.6);fxAt(ME,MID.x,MID.z,'vur');
   const st=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,1.2,8),new THREE.MeshStandardMaterial({color:'#5a4630',roughness:.9}));st.position.set(MID.x,y+(DUEL?0:.6)+.6,MID.z);st.rotation.x=.2;MIDV.g.add(st)}
 function poleUp(){return;     // nothing on the map mends itself: a broken pole stays broken
   if((poleUp.t=(poleUp.t||0)+1)%30)return;for(const O of P){const SG=SITES[O.seat]&&SITES[O.seat].rallyG;if(!SG||!SG.userData.poles)continue;for(const fg of SG.userData.poles){if(!fg||!fg.userData.down||now()-fg.userData.down<40000)continue;const x=fg.position.x,z=fg.position.z;
   if(P.some(D=>D.units.some(u=>u.type==='koc'&&Math.abs(u.x-x)<6&&Math.abs(u.z-z)<6)))continue;fg.userData.down=0;fg.rotation.set(0,0,0);const j=LOGS.findIndex(g=>Math.abs(g.x-x)<.01&&Math.abs(g.z-z)<.01);if(j>=0)LOGS.splice(j,1);OBST=null}}}
 function tankCrush(D){for(const u of D.units){if(u.type!=='koc'||u.done||u.fall!=null||u.moving===false||u.drive)continue;logCrush(u);
   for(const p of PROPS){if(!p.alive||Math.abs(p.x-u.x)>5||Math.abs(p.z-u.z)>5)continue;const d=Math.hypot(p.x-u.x,p.z-u.z);
-    if(!p.k.startsWith('rock')){if(d<2.9){breakProp(p,u.x,u.z);OBST=null}continue}
+    if(!p.k.startsWith('rock')){if(d<3.5){breakProp(p,u.x,u.z);OBST=null}continue}
     if(d<p.s*1.05+1.6&&Math.random()<.15)burst(p.x,heightAt(p.x,p.z)+p.s*.8,p.z,2,['#8f8a7c','#6e6a60'],3,.4,.15)}     // a rock under the tracks: it climbs over, grinding and slipping a little
     poleKnock(u)}}
 function towerOut(D){if(!D.towers.length)return;
@@ -962,13 +966,18 @@ function keepOut(D){const E=CH+1.1;
 // a tank never drives through a rock, a felled tree or a fallen pole: it climbs up over it, tilting, slowed, and comes down the other side
 const LOGS=[];     // felled trees and poles: {x,z,ux,uz,len,r,t}
 function bumpAt(x,z){let h=0;
-  for(const p of PROPS){if(!p.alive||!p.k.startsWith('rock'))continue;const dx=x-p.x,dz=z-p.z,R=p.s*.95+.15;if(dx>R||dx<-R||dz>R||dz<-R)continue;const d2=(dx*dx+dz*dz)/(R*R);if(d2<1)h=Math.max(h,p.s*.85*Math.sqrt(1-d2))}
+  for(const p of PROPS){if(!p.alive||!p.k.startsWith('rock'))continue;const dx=x-p.x,dz=z-p.z,R=p.rr||p.s;if(dx>R||dx<-R||dz>R||dz<-R)continue;const d2=(dx*dx+dz*dz)/(R*R);if(d2<1)h=Math.max(h,(p.rh||p.s*.6)*Math.sqrt(1-d2))}
   for(const g of LOGS){const dx=x-g.x,dz=z-g.z,a=clamp(dx*g.ux+dz*g.uz,0,g.len),px=dx-g.ux*a,pz=dz-g.uz*a,d=Math.hypot(px,pz),R=g.r+.35;if(d<R){const k=1-d/R;h=Math.max(h,g.r*2*Math.sqrt(Math.max(0,1-(1-k)*(1-k))))}}
   return h}
 function addLog(x,z,ux,uz,len,r,f){if(LOGS.length>160)LOGS.shift();LOGS.push({x,z,ux,uz,len,r,t:now(),f})}
-function logCrush(u){for(let i=LOGS.length-1;i>=0;i--){const g=LOGS[i];if(now()-g.t<900)continue;const dx=u.x-g.x,dz=u.z-g.z,a=dx*g.ux+dz*g.uz;if(a<-2.6||a>g.len+2.6)continue;const px=dx-g.ux*clamp(a,0,g.len),pz=dz-g.uz*clamp(a,0,g.len);if(Math.hypot(px,pz)>g.r+2)continue;
-  LOGS.splice(i,1);const cx=g.x+g.ux*clamp(a,0,g.len),cz=g.z+g.uz*clamp(a,0,g.len),cy=heightAt(cx,cz)+.4;burst(cx,cy,cz,14,['#6b4a2c','#8a6440','#4a3220','#c9a878'],6,1.3,.22);burst(cx,cy+.6,cz,8,['#3f6d2e','#5f9440','#2d5223'],4,1,.2);fxAt(ME,cx,cz,'vur');
-  if(g.f){g.f.gone=true;felledHide(g.f)}if(g.stump)g.stump();OBST=null}}
+const cxL=(g,a)=>g.x+g.ux*clamp(a,0,g.len),czL=(g,a)=>g.z+g.uz*clamp(a,0,g.len);
+function mapRecv(L){if(!Array.isArray(L))return;mapRx=true;try{for(const q of L.slice(0,60)){if(!Array.isArray(q))continue;const k=num(q[0]),x=num(q[1])/10,z=num(q[2])/10;
+  if(k>=0){const p=PROPS[k];if(p&&p.alive)breakProp(p,x,z)}else if(k===-1){if(MIDV&&!MIDV.down)midPoleKnock({x:MID.x,z:MID.z})}
+  else if(k===-2){for(const O of P){const SG=SITES[O.seat]&&SITES[O.seat].rallyG;if(!SG||!SG.userData.poles)continue;for(const fg of SG.userData.poles)if(fg&&!fg.userData.down&&Math.hypot(fg.position.x-x,fg.position.z-z)<.5)poleSmash(fg,fg.position.x,fg.position.z)}}
+  else if(k===-3){for(const g of LOGS){if(g.flat||now()-g.t<300)continue;const dx=x-g.x,dz=z-g.z,a=dx*g.ux+dz*g.uz;if(a<-1||a>g.len+1||Math.hypot(dx-g.ux*clamp(a,0,g.len),dz-g.uz*clamp(a,0,g.len))>g.r+1)continue;logCrush({x,z});break}}}}finally{mapRx=false}}
+function logCrush(u){for(let i=LOGS.length-1;i>=0;i--){const g=LOGS[i];if(now()-g.t<700)continue;const dx=u.x-g.x,dz=u.z-g.z,a=dx*g.ux+dz*g.uz;if(a<-2.6||a>g.len+2.6)continue;const px=dx-g.ux*clamp(a,0,g.len),pz=dz-g.uz*clamp(a,0,g.len);if(Math.hypot(px,pz)>g.r+2)continue;
+  if(g.flat)continue;g.flat=true;if(!mapRx)MAPQ.push([-3,Math.round(cxL(g,a)*10),Math.round(czL(g,a)*10)]);g.r*=.4;const cx=g.x+g.ux*clamp(a,0,g.len),cz=g.z+g.uz*clamp(a,0,g.len),cy=heightAt(cx,cz)+.4;burst(cx,cy,cz,14,['#6b4a2c','#8a6440','#4a3220','#c9a878'],6,1.3,.22);burst(cx,cy+.6,cz,8,['#3f6d2e','#5f9440','#2d5223'],4,1,.2);fxAt(ME,cx,cz,'vur');
+  if(g.f)felledFlat(g.f);OBST=null}}     // the trunk is not taken away: the tracks crush it flat and split it, and it stays there
 // ---------- kamikaze drones ----------
 // a drone flies low and fast in a straight line at whatever it was sent for, drops into a dive over it and blows up with it.
 // Guns that can shoot at the sky (marksmen, flak, rockets, the castle's own marksmen) can bring it down on the way in
@@ -1034,7 +1043,8 @@ function simDefender(D,dt){
       if(u.sink>.6&&Math.random()<dt*(big?7:3)){ripple(u.x+(Math.random()-.5)*2,u.z+(Math.random()-.5)*2,big?3:1.6);if(big&&Math.random()<.5)boom(u.x+(Math.random()-.5)*2.5,.25,u.z+(Math.random()-.5)*2.5,.4,'#eaf7ff')}     // air bubbling up where it went down
       if(u.sink>(SINK_T[u.type]||2.2)){u.hp=0;u.fk=true;u.gone=true}continue}
     if(u.kb>0){u.kb-=dt;const nx=u.x+u.kx*dt,nz=u.z+u.kz*dt;if(canStand(u,nx,nz)){u.x=nx;u.z=nz}u.kx*=.9;u.kz*=.9}
-    if(u.drive){if(u.fall==null&&u.sink==null&&u.hp>0&&DRV&&DRV.u===u){driveTick(D,u,dt);continue}u.drive=false;if(u.type==='ucak'&&u.ph==='drv'){u.ph='home';u.hw=null;u.t2=0}}
+    if(!naval(u.type)&&!flies(UNITS[u.type]))brClamp(u);
+    if(u.drive){if(u.fall==null&&u.sink==null&&u.hp>0&&DRV&&DRV.u===u){driveTick(D,u,dt);brClamp(u);continue}u.drive=false;if(u.type==='ucak'&&u.ph==='drv'){u.ph='home';u.hw=null;u.t2=0}}
     if(u.type==='balon'&&u.fall==null&&u.hp>0&&!u.done){     // a balloon with its ten bombs gone goes home to its muster field and loads up again
       if(u.reload){balloonReload(u,dt);u.atk=false;continue}
       if(u.ammo!=null&&u.ammo<=0){
@@ -1418,14 +1428,25 @@ function botThink0(D){
   if(D.foc==null)D.foc=Math.random()<.6?foes.slice().sort((a,b)=>a.hp+a.towers.length*25-(b.hp+b.towers.length*25))[0].seat:foes[Math.random()*foes.length|0].seat;
   const to=call!=null&&!allied(call,D.seat)?call:D.foc;
   // save up for a real wave instead of trickling soldiers in one by one
-  if(D.t>90&&D.money<Math.min(240,30+D.t/4)*(st.wave||1)*DF.wave&&D.t-(D.earnT??-1e9)<40&&Math.random()<.8){D.atk=2;return}     // one big wave breaks through a tower line, a trickle never does
+  // (no more hoarding gold before a wave: the army is raised on the muster field as the gold comes in)
   const T=P[to],tAir=T.towers.filter(t=>t.type==='hava'||t.type==='roket'||t.type==='ok').length,tGnd=T.towers.filter(t=>t.type==='ok'||t.type==='top').length,tWall=T.towers.filter(t=>t.type==='duvar').length;
   const W={drone:3,atli:3,koc:tGnd>3||tWall>2?4:1,balon:tAir<3?5:tAir<6?2:.6,fuze:T.towers.length>4?2:.5,denizalti:2,gemi:2.5,ucak:3};if(st.W)for(const k in st.W)W[k]=(W[k]||1)*st.W[k];
   const side=Math.random()<.5?-1:1,c0=castlePos(D.seat),c1=castlePos(to),mx=(c0.x+c1.x)/2,mz=(c0.z+c1.z)/2,dl=Math.hypot(c1.x-c0.x,c1.z-c0.z)||1,off=side*(25+Math.random()*55),bv=[[Math.round(mx-(c1.z-c0.z)/dl*off),Math.round(mz+(c1.x-c0.x)/dl*off)]];
   const big=T.towers.filter(t=>t.type==='top'||t.type==='roket'||t.type==='hava').sort((a,b)=>TOWERS[b.type].cost-TOWERS[a.type].cost);
-  let n=1+Math.min(4,D.t/100)*Math.random()|0;if(D.money>100)n+=2+Math.min(14,(D.money-100)/25|0);n=clamp(Math.round(n*DF.wave),1,18);
-  while(n-->0){const opts=BUY.filter(k=>UNITS[k].cost<=D.money-5&&(k!=='fuze'||(D.t>150&&D.msState===2))&&((k!=='denizalti'&&k!=='gemi')||(D.t>120&&!D.yard&&D.ysState===2&&fleet(D.seat,k)<MAX_SHIPS))&&(k!=='ucak'||(D.rwState===2&&!D.hg))&&(k!=='fuze'||!(D.fcd>0))&&(!POP[k]||popOf(D.seat)+POP[k]<=POP_CAP));if(!opts.length)break;let sum=0;for(const k of opts)sum+=W[k]||1;let r=Math.random()*sum,k=opts[0];for(const q of opts){r-=W[q]||1;if(r<=0){k=q;break}}const ts=T.towers;
-    sendUnit(D,to,k,k==='fuze'&&ts.length?(t=>({at:[t.x,t.z]}))(big.length&&Math.random()<.7?big[0]:ts[Math.random()*ts.length|0]):k==='ucak'?(()=>{const T=P[to].towers.filter(t=>t.type!=='duvar'),t=T.length&&Math.random()<.7?T[Math.random()*T.length|0]:castlePos(to),r=runFor(D.seat,to,t.x,t.z);r[2]+=(Math.random()-.5)*2.4;return{ln:r}})():k==='balon'?{via:bv}:undefined)}
+  // an army is raised on the muster field first, like a player's; it marches out together once it is big enough, never straight out of the castle gate
+  const ts=T.towers,army=D.units.filter(u=>u.from===D.seat&&u.rs!=null&&!u.done&&u.hp>0&&u.fall==null&&CMDABLE.has(u.type)),N=clamp(Math.round((4+D.t/45)*DF.wave*(st.wave||1)),4,13+DIFF*3);
+  const SPEC=['fuze','gemi','denizalti','ucak'],ok=k=>UNITS[k].cost<=D.money-5&&(k!=='fuze'||(D.t>150&&D.msState===2&&!(D.fcd>0)))&&((k!=='denizalti'&&k!=='gemi')||(D.t>120&&!D.yard&&D.ysState===2&&fleet(D.seat,k)<MAX_SHIPS))&&(k!=='ucak'||(D.rwState===2&&!D.hg))&&(!POP[k]||popOf(D.seat)+POP[k]<=POP_CAP);
+  const pick=ks=>{const o=ks.filter(ok);if(!o.length)return null;let sum=0;for(const k of o)sum+=W[k]||1;let r=Math.random()*sum;for(const q of o){r-=W[q]||1;if(r<=0)return q}return o[0]};
+  // missiles, ships and bombers go out on their own errands
+  if(Math.random()<.35){const k=pick(SPEC);if(k&&sendUnit(D,to,k,k==='fuze'&&ts.length?(t=>({at:[t.x,t.z]}))(big.length&&Math.random()<.7?big[0]:ts[Math.random()*ts.length|0]):k==='ucak'?(()=>{const TT=P[to].towers.filter(t=>t.type!=='duvar'),t=TT.length&&Math.random()<.7?TT[Math.random()*TT.length|0]:castlePos(to),r=runFor(D.seat,to,t.x,t.z);r[2]+=(Math.random()-.5)*2.4;return{ln:r}})():undefined))return}
+  const capped=POP.drone&&popOf(D.seat)+2>POP_CAP,stale=D.t-(D.waveT??0)>140&&army.length>=3;
+  if(army.length<N&&!capped&&!stale){let m=0;for(let q=0;q<3;q++){const k=pick(['drone','atli','koc','balon']);if(!k)break;D.money-=UNITS[k].cost;muster(D,k);m++}if(m){D.atk=1;return}}
+  if(army.length<3)return;
+  // march: hit the costliest gun first (or the weakest point), come in from the side, keep two back as a guard
+  const tgt=big.length&&Math.random()<.65?big[0]:ts.length&&Math.random()<.5?ts.slice().sort((a,b)=>Math.hypot(a.x-c0.x,a.z-c0.z)-Math.hypot(b.x-c0.x,b.z-c0.z))[0]:castlePos(to);
+  const keep=army.length>6?2:0,go=army.sort((a,b)=>(b.type==='koc')-(a.type==='koc')).slice(0,army.length-keep).map(u=>u.id);
+  for(const id of go){const u=D.units.find(q=>q.id===id);if(u)u.rs=null}
+  D.waveT=D.t;applyCmd(D,go,[{x:tgt.x,z:tgt.z}],D.seat)
 }
 let botAcc=0;
 let simT=0;
@@ -1494,7 +1515,7 @@ function snapU(u){const U=UNITS[u.type];let y=null;
   const dx=u.drive&&u.vgx!=null?u.vgx:u.x,dz=u.drive&&u.vgz!=null?u.vgz:u.z;
   return[u.id,UKEYS.indexOf(u.type),r10(dx),r10(dz),Math.ceil(u.hp/U.hp*10),u.from,(u.atk?1:0)|(u.fall!=null?2:0)|(u.moving===false?4:0)|(u.bT&&now()-u.bT<900?8:0)|(u.hide?16:0)|(u.drive?32:0),y==null?null:r10(y),Math.round((u.dir||0)*100),Math.round((u.ta||0)*100),Math.round((u.ta2||0)*100),u.type==='balon'?(u.ammo??BAL_AMMO):0]}
 // the unit you drive is sent on its own, many times a second, so the other player sees it move and aim exactly as you do
-function driveSnap(){if(!DRV||!DRV.u||ME.dead)return;const u=DRV.u;say('drv',{s:A.seat,u:snapU(u)})}
+function driveSnap(){if(!DRV||!DRV.u||ME.dead)return;const u=DRV.u;say('drv',{s:A.seat,u:snapU(u),ts:Math.round(now())})}
 // what has been heard about a unit run on another screen: a short list of timed reports. It is drawn a moment behind the newest report,
 // gliding between two of them, so it moves smoothly however unevenly the reports arrive
 function pushS(o,s){const B=o.B||(o.B=[]);if(B.length){const L0=B[B.length-1],gap=s.t-L0.t;if(gap<8){B[B.length-1]=s;return}o.iv=o.iv?lerp(o.iv,clamp(gap,30,1200),.25):clamp(gap,30,1200)}B.push(s);if(B.length>14)B.shift()}
@@ -1514,11 +1535,14 @@ function remoteUnit(R,a,sc,tn){if(!Array.isArray(a)||!UKEYS[a[1]])return null;co
   o.type=UKEYS[a[1]];o.from=clamp(num(a[5],R.seat),0,3);o.hold=0;if(o.type==='fuze'&&!o.fzs){o.fzs=1;const k=KARCH[o.from];if(k&&now()-k.fireT>3000)k.fireT=now()}
   const sdt=(tn-(o.st||tn))/1000;if(sdt>.04&&sdt<2){o.vx=(x-o.tx)/sdt;o.vz=(z-o.tz)/sdt}o.st=tn;o.tx=x;o.tz=z;o.pct=num(a[4],10)/10;if((fl&8)&&(!(o.fl&8)||o.type==='ucak'))o.bomb=1;o.fl=fl;if(yy!=null)o.ty=yy;if(a[11]!=null)o.am=num(a[11]);
   pushS(o,{t:tn,x,z,y:yy,d,ta,ta2});return o}
-function onDrv(m){if(!m)return;const R=P[num(m.s,-1)];if(!R||R===ME||R.bot||!R.on)return;R.seen=performance.now();remoteUnit(R,m.u,.1,now())}
+// network time: each message carries the sender's clock, so positions are placed by when they were true, not by when they happened to arrive.
+// Uneven arrival (the usual Wi-Fi and mobile jitter) then no longer makes enemies jerk along pixel by pixel
+function netT(R,ts){const n=now();if(ts==null||!isFinite(ts))return n;const d=n-ts;if(R.toff==null||d<R.toff||Math.abs(d-R.toff)>4000)R.toff=d;else R.toff+=(d-R.toff)*.01;return Math.min(n,ts+R.toff)}
+function onDrv(m){if(!m)return;const R=P[num(m.s,-1)];if(!R||R===ME||R.bot||!R.on)return;R.seen=performance.now();remoteUnit(R,m.u,.1,netT(R,m.ts))}
 function snapshot(){
   if(ME.dead)return;
-  const s={s:A.seat,h:Math.round(ME.hp),rw:ME.rwState||0,ms:ME.msState||0,ca:achOf(ME).map(h=>Math.round(h)),cs:csOf(ME).map(v=>Math.round(v*100)),rh:Math.round(rwHpOf(ME)),ys:ME.ysState||0,yd:ME.yard?[UKEYS.indexOf(ME.yard.type),Math.round((1-ME.yard.t/ME.yard.T)*100)]:0,v:2,u:ME.units.filter(u=>u.type!=='isci'||u.hp>0).slice(0,90).map(snapU)};
-  if(KRQ.length)s.kr=KRQ.splice(0,30);
+  const s={s:A.seat,h:Math.round(ME.hp),rw:ME.rwState||0,ms:ME.msState||0,ca:achOf(ME).map(h=>Math.round(h)),cs:csOf(ME).map(v=>Math.round(v*100)),rh:Math.round(rwHpOf(ME)),ys:ME.ysState||0,yd:ME.yard?[UKEYS.indexOf(ME.yard.type),Math.round((1-ME.yard.t/ME.yard.T)*100)]:0,v:2,ts:Math.round(now()),u:ME.units.filter(u=>u.type!=='isci'||u.hp>0).slice(0,150).map(snapU)};
+  if(KRQ.length)s.kr=KRQ.splice(0,30);if(MAPQ.length)s.mq=MAPQ.splice(0,60);
   if(DUEL)s.br=DBR.map(b=>b.down?(b.lowering?2:1):0);else{s.sp=spanDown.map(v=>v?1:0);s.fd=fountainDown?1:0}
   if(ME.pw&&(ME.pw.k==='nb'||ME.pw.k==='br')){const w=ME.pw,k=Math.round(clamp(1-w.t/(w.T||9),0,1)*100);s.pw=w.k==='nb'&&w.b&&w.b.a?[0,w.b.id,r10(w.b.a.x),r10(w.b.a.z),r10(w.b.b.x),r10(w.b.b.z),k]:w.k==='br'?[1,w.i,k]:null}     // a bridge being built shows on every screen, bay by bay
   s.m=Math.round(ME.money);s.tt=Math.round(ME.t);if(RALLY[ME.seat])s.ry=[RALLY[ME.seat].x,RALLY[ME.seat].z];
@@ -1534,6 +1558,7 @@ function pwView(R,w){const k=Array.isArray(w)?clamp(num(w[w[0]===0?6:2])/100,.04
 function onSnap(m){
   if(!m)return;const R=P[num(m.s,-1)];if(!R||R===ME||R.bot||!R.on)return;
   if(R.gone){R.gone=false;tip(EN?`${R.name} is back in the match`:`${R.name} maça geri döndü`)}R.seen=performance.now();R.hp=clamp(num(m.h,R.hp),0,CASTLE_HP);if(m.m!=null)R.moneyV=num(m.m);if(m.tt!=null)R.tV=num(m.tt);
+  try{mapRecv(m.mq)}catch(e){}
   if(Array.isArray(m.kr))for(const k of m.kr.slice(0,30)){if(!Array.isArray(k))continue;const x=clamp(num(k[0]),-L,L),z=clamp(num(k[1]),-L,L),r=clamp(num(k[2],3),1,8);crater(x,z,r,true);fxAt(ME,x,z,r>=6?'fuze':r>=3.3?'bomba':'gulle')}
   if(DUEL&&Array.isArray(m.br))m.br.slice(0,4).forEach((v,i)=>{const b=DBR[i];if(!b)return;if(v===1&&!b.down&&now()-(b.upAt||-1e9)>8000)breakDuelBridge(i,true);else if(v===2&&b.down&&!b.lowering)fixDuelBridge(i,true,R.seat);else if(v===0&&b.down&&!b.lowering&&now()-(b.downAt||0)>15000)fixDuelBridge(i,true,R.seat)});     // a lost message never leaves a bridge standing on one screen and down on the other
   if(!DUEL&&Array.isArray(m.sp))m.sp.slice(0,4).forEach((v,i)=>{if(v&&!spanDown[i])try{breakSpan(i,true)}catch(e){}});if(!DUEL&&m.fd&&!fountainDown)try{breakFountain(true)}catch(e){}
@@ -1541,8 +1566,8 @@ function onSnap(m){
   R.rwState=clamp(num(m.rw),0,2);R.msState=clamp(num(m.ms),0,2);if(Array.isArray(m.ca)){const a=achOf(R);for(let k=0;k<4;k++){const v=clamp(num(m.ca[k]),0,ARCH_HP);if((v>0)!==(a[k]>0))ARCHD=true;a[k]=v}}if(Array.isArray(m.cs)){const c=csOf(R);for(let k=0;k<9;k++){const v=clamp(num(m.cs[k])/100,0,1);if(v>c[k]+.005)R.csT=now();c[k]=v}}R.rwHp=clamp(num(m.rh,RW_HP),0,RW_HP);{const was=R.ysState;R.ysState=clamp(num(m.ys),0,2);if(was===2&&R.ysState===0){R.ysWreck=now();const L0=DOCK[R.seat].land;explode(L0.x,L0.z,3);burst(L0.x,2,L0.z,18,['#6b4a2a','#3b2d24','#8f8a7c','#ff9a30'],12,1.4,.32)}if(R.ysState)R.ysWreck=0}
   try{pwView(R,m.pw)}catch(e){}
   {const y=Array.isArray(m.yd)&&UKEYS[m.yd[0]]?{type:UKEYS[m.yd[0]],f:clamp(num(m.yd[1])/100,0,1)}:null;R.yardV=y}
-  if(Array.isArray(m.u)){const seen=new Set(),sc=m.v===2?.1:1,tn=now();for(const a of m.u.slice(0,90)){const o=remoteUnit(R,a,sc,tn);if(o)seen.add(o.id)}
-    for(const[k,o]of R.remote)if(!seen.has(k)&&!(o.hold>tn)){R.remote.delete(k);o.fade=tn;R.fading.set(k,o)}}
+  if(Array.isArray(m.u)){const seen=new Set(),sc=m.v===2?.1:1,tn=netT(R,m.ts);for(const a of m.u.slice(0,150)){const o=remoteUnit(R,a,sc,tn);if(o)seen.add(o.id)}
+    for(const[k,o]of R.remote)if(!seen.has(k)&&!(o.hold>now())){R.remote.delete(k);o.fade=tn;R.fading.set(k,o)}}
   if(Array.isArray(m.t)){
     const keep=new Set();
     for(const a of m.t.slice(0,MAX_TOWERS)){
@@ -1668,6 +1693,12 @@ function paintGround(){
     // a worn cobbled walk all round under the gold ring, and wild flowers and dry grass in the fields between
     for(let i=0;i<2600;i++){const a=rnd()*6.283,d=MID.r-2.1+rnd()*2.6,X=Math.cos(a)*d,Z=Math.sin(a)*d,v=118+rnd()*45|0;g.fillStyle=`rgb(${v},${v-8},${v-20})`;g.globalAlpha=.8;g.beginPath();g.ellipse(px(X),px(Z),.4*S,.33*S,rnd()*3,0,6.3);g.fill()}
     for(let i=0;i<900;i++){const a=rnd()*6.283,d=10.5+rnd()*(MID.r-13),X=Math.cos(a)*d,Z=Math.sin(a)*d;g.fillStyle=['#c9b26a','#a8b860','#e8d27a','#d9a0c8','#f2f0e6','#8fae4a'][rnd()*6|0];g.globalAlpha=.55;g.fillRect(px(X),px(Z),1+rnd()*2,1+rnd()*2)}}
+  // each airfield site: mown, sun-dried grass and a strip of worn earth either side of where the runway lies, fading softly into the meadow,
+  // so the tarmac (once it is laid) sits in a real airfield instead of ending on a hard line in the grass
+  if(!KARA)for(const r of RWY){if(!r||!r.c)continue;const nx=-r.uz,nz=r.ux,L=r.len/2+6;
+    for(let i=0;i<(small?2200:7000);i++){const a=(rnd()*2-1)*L,b=(rnd()*2-1)*11,ab=Math.abs(b),fa=Math.min(1,(L-Math.abs(a))/5),fb=ab<6.2?.25:Math.max(0,1-(ab-6.2)/4.8);const al=fa*fb;if(rnd()>al)continue;
+      const X=r.c.x+r.ux*a+nx*b,Z=r.c.z+r.uz*a+nz*b;dot(X,Z,.55+rnd()*.9,ab<8?['#8a7c58','#9a8a62','#7b6f50','#a0905f'][rnd()*4|0]:['#93a456','#a6b062','#7f9448','#b0a868'][rnd()*4|0],.28*al+.06)}
+    for(const sd of[-1,1])for(let i=0;i<(small?120:360);i++){const a=(rnd()*2-1)*(L-3),X=r.c.x+r.ux*a+nx*sd*(7+rnd()*.6),Z=r.c.z+r.uz*a+nz*sd*(7+rnd()*.6);dot(X,Z,.35+rnd()*.3,'#5d5546',.35)}}     // tyre-worn ruts along the edges
   g.globalAlpha=1;THREE.ColorManagement.enabled=true;return cv2;
 }
 function detailTile(){
@@ -1923,7 +1954,7 @@ function buildDetail(){
     TEUL.set(isR?0:(R()-.5)*.08,rot,isR?0:(R()-.5)*.08);qt.setFromEuler(TEUL);vp.set(x,y-(isR?.25*sc:.1),z);vs.set(sc*ax,sc*ay,sc*ax);mx.compose(vp,qt,vs);
     if(isR)col.set(RC[bm]).multiplyScalar(.8+R()*.35);else if(bm===2)col.setRGB(1.3,1.42,1.5);else col.setRGB(.8+R()*.3,.85+R()*.25,.8+R()*.2);
     for(const m of PROPM[k]){m.setMatrixAt(i,mx);if(isR||m.material.vertexColors)m.setColorAt(i,col)}
-    PROPS.push({k,i,x,z,y,s:sc,rot,col:col.clone(),alive:true})}
+    const EL=k==='rock'?[1,.68]:k==='rock2'?[1.25,.5]:[.85,.95];PROPS.push({k,i,x,z,y,s:sc,rot,col:col.clone(),alive:true,rh:isR?Math.max(.15,(EL[1]*1.08*ay-.25)*sc):0,rr:isR?EL[0]*1.12*sc:0})}     // a rock's real height and spread, so a tank sits on its top, not on air beside it
   vs.set(1,1,1);for(const k in PROPM)for(const m of PROPM[k]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
 }
 // builders swing hammers while a ship, submarine or runway is under way
@@ -1953,9 +1984,15 @@ let SHM_=null;function shoulderMat(){if(SHM_)return SHM_;const c=document.create
   for(let i=0;i<9000;i++){const x=R()*128,y=R()*256,ex=Math.min(x,128-x)/34,a=Math.min(1,ex)*(.55+R()*.45);if(a<.05||R()>a+.15)continue;const v=88+R()*60|0;g.fillStyle=`rgba(${v+8},${v},${v-14},${(a*.85).toFixed(2)})`;g.fillRect(x,y,1+R()*2.2,1+R()*2.2)}
   for(let i=0;i<40;i++){const y=R()*256,x=R()<.5?R()*30:98+R()*30;g.fillStyle='rgba(70,62,48,.35)';g.beginPath();g.ellipse(x,y,6+R()*8,3+R()*5,R()*3,0,6.3);g.fill()}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapT=THREE.RepeatWrapping;return SHM_=new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})}
-function asphaltTex(){const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');g.fillStyle='#3a3c3f';g.fillRect(0,0,64,256);
-  for(let i=0;i<900;i++){const v=40+Math.random()*30|0;g.fillStyle=`rgb(${v},${v},${v+2})`;g.fillRect(Math.random()*64,Math.random()*256,1.5,1.5)}
-  g.fillStyle='#e8e8e2';g.fillRect(3,0,3,256);g.fillRect(58,0,3,256);for(let y=0;y<256;y+=64)g.fillRect(30,y+8,4,36);
+function asphaltTex(){const c=document.createElement('canvas');c.width=128;c.height=512;const g=c.getContext('2d'),R=Math.random;g.fillStyle='#3d3f42';g.fillRect(0,0,128,512);
+  // worn tarmac: lighter weathered patches, aggregate grit, darker tyre-polished lanes either side of the centre, rubber skid marks, a crumbling edge
+  for(let i=0;i<40;i++){g.globalAlpha=.08+R()*.08;g.fillStyle=R()<.5?'#55575a':'#2c2e30';g.beginPath();g.ellipse(R()*128,R()*512,8+R()*22,14+R()*40,R()*3,0,6.3);g.fill()}
+  g.globalAlpha=1;for(let i=0;i<5200;i++){const v=44+R()*36|0;g.fillStyle=`rgb(${v},${v},${v+3})`;g.fillRect(R()*128,R()*512,1+R(),1+R())}
+  g.globalAlpha=.16;g.fillStyle='#202224';g.fillRect(34,0,18,512);g.fillRect(76,0,18,512);
+  g.globalAlpha=.22;g.fillStyle='#141414';for(let i=0;i<6;i++){const x=36+R()*52,y=R()*512;g.fillRect(x,y,3,40+R()*80);g.fillRect(x+9,y+4,3,40+R()*70)}
+  g.globalAlpha=1;g.fillStyle='#4a4b4c';g.fillRect(0,0,4,512);g.fillRect(124,0,4,512);for(let y=0;y<512;y+=3){g.fillStyle=`rgba(90,84,70,${(.3+R()*.4).toFixed(2)})`;g.fillRect(0,y,1+R()*3,3);g.fillRect(127-R()*3,y,3,3)}
+  g.fillStyle='#e9e8e0';g.fillRect(7,0,5,512);g.fillRect(116,0,5,512);for(let y=0;y<512;y+=128)g.fillRect(61,y+16,6,72);
+  g.globalAlpha=.35;g.fillStyle='#3d3f42';for(let i=0;i<60;i++)g.fillRect(R()*128,R()*512,2+R()*4,2+R()*4);g.globalAlpha=1;     // the paint is a little worn too
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
 const SITES=[];
 // broken tarmac: a dark hole of torn asphalt with jagged cracks running out of it
@@ -2010,7 +2047,14 @@ function buildSites(){
     const r=RWY[s];if(!r)continue;
     S.rRes=drape(r.c,r.ux,r.uz,r.len,12,new THREE.MeshBasicMaterial({color:TEAM[s],transparent:true,opacity:.22,depthWrite:false}),.18);
     S.rDirt=drape(r.c,r.ux,r.uz,r.len,12,dirt,.12);S.rAsph=drape(r.c,r.ux,r.uz,r.len,12,asph,.16);S.rDirt.visible=S.rAsph.visible=false;
-    S.rSh=drape(r.c,r.ux,r.uz,r.len+9,19,shoulderMat(),.1);S.rSh.visible=false;S.rSh.renderOrder=1;     // a worn gravel shoulder that fades into the grass, so the tarmac does not end on a hard line
+    // threshold stripes at both ends, and a row of edge lights along each side, once the tarmac is laid
+    {const g=new THREE.Group(),wm=new THREE.MeshBasicMaterial({color:'#ecebe3',transparent:true,opacity:.92,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),lm=new THREE.MeshStandardMaterial({color:'#fff6d0',emissive:'#ffd25a',emissiveIntensity:.9}),pm=new THREE.MeshStandardMaterial({color:'#2b2d30'});
+      for(const e of[-1,1])for(let k=0;k<6;k++){const a=e*(r.len/2-2.2),b=-4.4+k*1.76,c={x:r.c.x+r.ux*a+r.uz*b,z:r.c.z+r.uz*a-r.ux*b},m=drape(c,r.ux,r.uz,3,.9,wm,.2);m.renderOrder=3;g.add(m)}
+      const nL=Math.floor(r.len/6),NP=(nL+1)*2,PI_=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.07,.5,6),pm,NP),LI=new THREE.InstancedMesh(new THREE.SphereGeometry(.11,8,6),lm,NP),cc=new THREE.Color();let q=0;
+      for(let k=0;k<=nL;k++)for(const sd of[-1,1]){const a=-r.len/2+k*r.len/nL,b=sd*6.6,x=r.c.x+r.ux*a+r.uz*b,z=r.c.z+r.uz*a-r.ux*b,y=heightAt(x,z);mx.makeTranslation(x,y+.25,z);PI_.setMatrixAt(q,mx);mx.makeTranslation(x,y+.55,z);LI.setMatrixAt(q,mx);LI.setColorAt(q,cc.set(k===0||k===nL?'#ff5040':'#ffffff'));q++}
+      g.add(PI_,LI);
+      g.visible=false;scene.add(g);S.rDeco=g}
+
     // cracks that open up in the tarmac as it is bombed, and close again as it is mended
     {let sd=77+s*13;const R2=()=>(sd=(sd*16807)%2147483647)/2147483647;S.cr=[...Array(12)].map((_,i)=>{const a=(((i*7)%12)/11-.5)*r.len*.86,b=(R2()-.5)*2.4,an=R2()*6.28,c={x:r.c.x+r.ux*a+r.uz*b,z:r.c.z+r.uz*a-r.ux*b},m=drape(c,Math.cos(an),Math.sin(an),5+R2()*1.6,5+R2()*1.6,crackMat(i%3),.2+i*.002);m.visible=false;m.renderOrder=2;return m})}
     S.rw=[];
@@ -2044,7 +2088,7 @@ function moveRally(s,x,z,remote){const R=RALLY[s];if(!R)return;R.x=Math.round(x)
 function updateSites(dt){
   const swing=(ws,on)=>{for(const w of ws){w.g.visible=on;if(on){w.arm.rotation.x=-1.3+Math.sin(now()*.011+w.ph)*1.05;if(Math.sin(now()*.011+w.ph)>.97&&Math.random()<.3){const p=new THREE.Vector3();w.arm.getWorldPosition(p);sparks(p.x,p.z)}}}};
   for(let s=0;s<4;s++){const S=SITES[s],D=P[s];if(!S)continue;
-    const st=D.dead?0:(D.rwState||0);if(S.rRes){S.rRes.visible=st===0&&!D.dead;S.rDirt.visible=st===1;S.rAsph.visible=st===2;if(S.rSh)S.rSh.visible=st>=1;const nc=st===2?Math.round((1-rwHpOf(D)/RW_HP)*12):0;S.cr.forEach((m,i)=>m.visible=i<nc)}
+    const st=D.dead?0:(D.rwState||0);if(S.rRes){S.rRes.visible=st===0&&!D.dead;S.rDirt.visible=st===1;S.rAsph.visible=st===2;if(S.rDeco)S.rDeco.visible=st===2;const nc=st===2?Math.round((1-rwHpOf(D)/RW_HP)*12):0;S.cr.forEach((m,i)=>m.visible=i<nc)}
     const y=local(D)?(D.yard?{type:D.yard.type,f:1-D.yard.t/D.yard.T}:null):D.yardV;
     if(D.launchT>0){D.launchT-=dt;const k=1-D.launchT/1.6;S.hull.visible=true;S.hull.scale.y=1;S.hull.position.z=S.hz+k*16;S.hull.position.y=.4-k*1.6;if(Math.random()<dt*8)splash(S.hull.getWorldPosition(tv).x,tv.z,2);if(D.launchT<=0)S.hull.visible=false}
     else if(y){S.hull.visible=!local(D);S.hull.position.set(-7,.4,S.hz);S.hull.scale.set(y.type==='gemi'?1:.75,.15+.85*y.f,y.type==='gemi'?1:.8)}
@@ -2074,7 +2118,10 @@ function buildTufts(){const blades=[],col=[];const C=new THREE.Color();
   vs.set(1,1,1);M.count=n;M.instanceMatrix.needsUpdate=true;if(M.instanceColor)M.instanceColor.needsUpdate=true;scene.add(M);TUFT=M}
 function tuftsOff(x,z,r){if(!TUFT)return;let ch=false;for(const q of TUFTP){if(q[3])continue;if(Math.abs(q[0]-x)<r&&Math.abs(q[1]-z)<r&&Math.hypot(q[0]-x,q[1]-z)<r){mt.makeScale(0,0,0);TUFT.setMatrixAt(q[2],mt);q[3]=1;ch=true}}if(ch)TUFT.instanceMatrix.needsUpdate=true}
 function clearProps(x,z,r){for(const p of PROPS)if(p.alive&&Math.hypot(p.x-x,p.z-z)<r)breakProp(p,x,z)}
+// every change to the map (a tree felled, a rock broken, a pole snapped) is told to the other players, so everyone sees the same battlefield
+const MAPQ=[];let mapRx=false;
 function breakProp(p,fx,fz){
+  if(!mapRx&&!TUT&&P.some(o=>o.on&&!o.bot&&o!==ME)){const i=PROPS.indexOf(p);if(i>=0)MAPQ.push([i,Math.round(fx*10),Math.round(fz*10)])}
   p.alive=false;const k=PROPM[p.k];mx.makeScale(0,0,0);for(const m of k)m.setMatrixAt(p.i,mx),m.instanceMatrix.needsUpdate=true;
   if(p.k.startsWith('rock')){burst(p.x,p.y+.6,p.z,9,['#8b8a80','#6e6c66','#a7a49a'],6,1.2,.35);puff(p.x,p.y+.5,p.z,1.6,1.8,.55,.6,.5);return}
   // a falling tree reuses its own forest material, so knocking one down never builds a new shader
@@ -2084,6 +2131,7 @@ function breakProp(p,fx,fz){
   FALLP.push(f);addLog(p.x,p.z,dx/l,dz/l,6.2*p.s,(p.k==='broad'?.42:.32)*p.s+.06,f);burst(p.x,p.y+6*p.s,p.z,10,['#3f6d2e','#5f9440','#2d5223'],5,1.4,.22);
 }
 const FALLP=[],FALLCAP=400,FALLM={},FALLN={},qa=new THREE.Quaternion();
+function felledFlat(f){const ms=fallPool(f.p.k);for(const m of ms){m.getMatrixAt(f.i,mx);const y=f.p.y;mo.makeTranslation(0,y,0).multiply(mt.makeScale(1,.38,1)).multiply(mb.makeTranslation(0,-y,0));mx.premultiply(mo);m.setMatrixAt(f.i,mx);m.instanceMatrix.needsUpdate=true}}
 function felledHide(f){const ms=fallPool(f.p.k);mx.makeScale(0,0,0);for(const m of ms){m.setMatrixAt(f.i,mx);m.instanceMatrix.needsUpdate=true}const j=FALLP.indexOf(f);if(j>=0)FALLP.splice(j,1)}
 function fallPool(k){
   if(!FALLM[k])FALLM[k]=PROPM[k].map(m=>{const f=new THREE.InstancedMesh(m.geometry,m.material,FALLCAP);f.castShadow=true;f.receiveShadow=true;f.frustumCulled=false;f.count=0;f.visible=false;if(m.instanceColor)f.setColorAt(0,new THREE.Color(1,1,1));scene.add(f);return f});
@@ -2091,11 +2139,11 @@ function fallPool(k){
 }
 function animProps(dt){
   if(!FALLP.length)return;
-  for(let i=FALLP.length-1;i>=0;i--){const f=FALLP[i];f.t+=dt;const p=f.p,e=Math.min(1,f.t/1.1),a=1.5*e*e*(e<1?1:1)+(e>=1?0:0),bo=e>=1?0:0;     // it tips slowly, then crashes down faster and lies flat on the ground
-    if(f.t>1.1&&!f.hit){f.hit=true;puff(p.x,p.y+1,p.z,2.4,2.2,.6,.6,1);const g=LOGS.find(g=>g.f===f);quake=Math.max(quake,g&&DRV&&Math.hypot(DRV.u.x-p.x,DRV.u.z-p.z)<14?.25:0)}
+  for(let i=FALLP.length-1;i>=0;i--){const f=FALLP[i];f.t+=dt;const p=f.p,e=Math.min(1,f.t/.6),a=1.5*e*e*(e<1?1:1)+(e>=1?0:0),bo=e>=1?0:0;     // it tips slowly, then crashes down faster and lies flat on the ground
+    if(f.t>.6&&!f.hit){f.hit=true;puff(p.x,p.y+1,p.z,2.4,2.2,.6,.6,1);const g=LOGS.find(g=>g.f===f);quake=Math.max(quake,g&&DRV&&Math.hypot(DRV.u.x-p.x,DRV.u.z-p.z)<14?.25:0)}
     qa.setFromAxisAngle(f.ax,a);qt.setFromAxisAngle(UP,p.rot).premultiply(qa);vp.set(p.x,p.y+bo,p.z);vs.setScalar(p.s);mx.compose(vp,qt,vs);
     const ms=fallPool(p.k);for(const m of ms){m.setMatrixAt(f.i,mx);if(m.instanceColor){m.setColorAt(f.i,p.col);m.instanceColor.needsUpdate=true}m.count=FALLN[p.k];m.visible=true;m.instanceMatrix.needsUpdate=true}
-    if(f.t>1.2)FALLP.splice(i,1)}
+    if(f.t>.7)FALLP.splice(i,1)}
   vs.set(1,1,1);
 }
 function cobble(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#6b6458';g.fillRect(0,0,512,512);
@@ -2906,7 +2954,7 @@ const HRS={s:1.3,rot:0,ry:2.27,rz:.14,rs:1.05,hx:1.22,hy:.06,hz:.24};window.HRS=
 const chrReady=t=>t==='atli'?!!((HZ||CHR.at)&&CHR.binici):!!CHR[t];
 // put one character into the frame mesh for its pose: walking, idle or striking, each soldier a little out of step with the next
 function chrPush(key,clip,ph,m4,from,tint,kit){const C=CHR[key];const ck=C.clips[clip]?clip:C.clips.idle?'idle':'walk',cl=C.clips[ck];const f=Math.min(cl.length-1,Math.floor(((ph%1)+1)%1*cl.length)),m=cl[f];const i=m.userData.n;if(i>=CHR_CAP)return;m.userData.n++;m.setMatrixAt(i,m4);m.setColorAt(i,tint||(from<0?WHITE_C:tc[from]));
-  if(C.gunM&&RIFLE&&RIFLE.userData.n<CHR_CAP*2){const G=C.gunM[ck];if(G&&G[f]){rM.multiplyMatrices(m4,G[f]);if(RIFX)rM.multiply(RIFX);RIFLE.setMatrixAt(RIFLE.userData.n++,rM)}}
+  if(C.gunM&&RIFLE&&RIFLE.userData.n<CHR_CAP*2){const G=C.gunM[ck];if(G&&G[f]&&!NORIF){rM.multiplyMatrices(m4,G[f]);if(RIFX)rM.multiply(RIFX);RIFLE.setMatrixAt(RIFLE.userData.n++,rM)}}
   if(kit&&C.bodyM&&KIT&&KIT.userData.n<CHR_CAP){const B=C.bodyM[ck];if(B&&B[f])KIT.setMatrixAt(KIT.userData.n++,rM.multiplyMatrices(m4,B[f]))}}
 const WHITE_C=new THREE.Color('#ffffff'),SUITC=TEAM.map(c=>new THREE.Color('#1d2731').lerp(new THREE.Color(c),.16)),SOLC=TEAM.map(c=>new THREE.Color('#56603a').lerp(new THREE.Color(c),.18));     // frogmen wear plain black wetsuits with just a hint of their side's colour
 let BLOB=null,blobN=0;
@@ -2917,14 +2965,16 @@ const ARS=1.05;
 // the raider's gunner: a real soldier standing on the turret ring, turning with the guns, braced and leaning into them, his body rocking with the craft
 const ATP=[0,1.62,.35],GNRM=new THREE.Matrix4();
 function atliGunner(from,atk){mt.makeTranslation(ATP[0],ATP[1],ATP[2]);mr.makeRotationY(curTA);mb.makeTranslation(-ATP[0],-ATP[1],-ATP[2]);const M=GNRM.copy(mx).multiply(mt).multiply(mr).multiply(mb);
-  const t=now()/1000;mt.compose(vt.set(Math.sin(t*1.3+curId)*.03,1.78,.12),qr.setFromAxisAngle(XA,.08),vs.setScalar(.74));vs.set(1,1,1);M.multiply(mt);chrPush('dalgic','atk',atk!=null?atk:OKP,M,from,SOLC[clamp(from|0,0,3)])}
-let RIFX=null;const RIFP=new THREE.Matrix4();
+  // he has no rifle of his own: both hands are on the spade grips of the twin guns, and he only shakes with them when they fire
+  const t=now()/1000,fr=atk!=null,jx=fr?(Math.random()-.5)*.03:0;mt.compose(vt.set(Math.sin(t*1.3+curId)*.02+jx,1.78,.02+(fr?-Math.random()*.03:0)),qr.setFromAxisAngle(XA,.1),vs.setScalar(.74));vs.set(1,1,1);M.multiply(mt);NORIF=true;chrPush('dalgic','atk',OKP,M,from,SOLC[clamp(from|0,0,3)]);NORIF=false}
+let RIFX=null,NORIF=false;const RIFP=new THREE.Matrix4();
 function okcuAt(x,y,z,yaw,from,shoot,ph){const C=CHR.dalgic;if(!C)return;const lowR=(window.RM??'idle')==='low',cl=shoot||lowR?'atk':'idle';     // a marksman on watch holds his rifle at the low ready, muzzle down at the ground ahead; he brings it up only to fire
   if(!shoot){if(lowR)ph=OKP;RIFP.makeRotationX(window.RA??3.1);RIFX=RIFP}
   vp.set(x,y,z);qt.setFromAxisAngle(UP,yaw+Math.PI/2);mx.compose(vp,qt,vs.set(1.12,1.12,1.12));vs.set(1,1,1);chrPush('dalgic',cl,ph,mx,from,SOLC[clamp(from|0,0,3)]);RIFX=null}
 function pushArchers(){if(!CHR.dalgic)return;const T=now();
   for(const D of P)for(const t of D.towers){if(t.type!=='ok'||t.del)continue;const h=t.mesh;if(!h||!h.visible||(h.sy||1)<.999||!h.built)continue;
-    if(h.kick>0||t.rt)h.shT=T;const sh=T-(h.shT||-1e9)<1400,e=clamp((T-(h.upT||-1e9))/900,0,1),yw=h.yaw||0,top=(h.tpl&&h.tpl.top)||t.top||6;
+    if(h.kick>0||(!local(D)&&t.rt))h.shT=T;     // only real shots (or, for another player's tower, a live target in range) raise his rifle; a stale target no longer leaves him miming fire
+    const sh=T-(h.shT||-1e9)<1400,e=clamp((T-(h.upT||-1e9))/900,0,1),yw=h.yaw||0,top=(h.tpl&&h.tpl.top)||t.top||6;
     okcuAt(h.x+Math.cos(yw)*.2,h.y+top-1.28-(1-e)*2.2,h.z-Math.sin(yw)*.2,yw,h.owner,sh,sh?(T/620)%1:T/2600+t.id*.37)}     // he climbs up through the hatch when the tower is done
   for(let i=0;i<CARCH.length;i++){const A=CARCH[i],D=P[i];if(!A||!D||!D.on||D.dead)continue;const H=achOf(D);for(let j=0;j<4;j++){if(H[j]<=0)continue;const q=A[j],sh=T-(q.shT||-1e9)<900;okcuAt(q.x,q.y,q.z,q.yaw,i,sh,sh?(T/620+j*.21)%1:T/2600+j*.3)}}}
 function chrFlush(){pushArchers();if(KIT){const n=KIT.userData.n,was=KIT.count;KIT.count=n;KIT.visible=n>0;if(n||was)KIT.instanceMatrix.needsUpdate=true;KIT.userData.n=0}if(RIFLE){const n=RIFLE.userData.n,was=RIFLE.count;RIFLE.count=n;RIFLE.visible=n>0;if(n||was)RIFLE.instanceMatrix.needsUpdate=true;RIFLE.userData.n=0}if(HZ)HZ.flush();if(BLOB){BLOB.count=blobN;BLOB.instanceMatrix.needsUpdate=true;blobN=0}for(const k in CHR)for(const cl of Object.values(CHR[k].clips))for(const m of cl){const n=m.userData.n,was=m.count;m.count=n;m.visible=n>0;if(n||was){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}m.userData.n=0}}
@@ -2950,11 +3000,14 @@ function decalTick(){const t=now()/1000;if(TRK.m)TRK.m.material.uniforms.uNow.va
 // a galloping horse kicks up dust and leaves hoof prints on dry ground
 function hoofTick(o,x,z,dir,rdt,moving){if(o.hfx==null){o.hfx=x;o.hfz=z}const d=Math.hypot(x-o.hfx,z-o.hfz);if(d<1.5)return;const far=d>8;o.hfx=x;o.hfz=z;if(far||!moving)return;const h=heightAt(x,z);if(h<.15||onDeck(x,z))return;
   decal(HOOF,x,z,dir);if(camera.position.distanceToSquared(vp.set(x,0,z))<170*170&&Math.random()<.55)puff(x-Math.sin(dir)*1.6,h+.3,z-Math.cos(dir)*1.6,.8,1,.62,.5,.5)}
-function tankLie(x,z,dir){const fx=Math.sin(dir),fz=Math.cos(dir),U0=UNITS.koc,h=(a,b)=>{const X=x+fx*a+fz*b,Z=z+fz*a-fx*b;return unitY(U0,X,Z)+bumpAt(X,Z)};
+// a hovercraft on open water rides the swell: it rises and falls and rocks a little
+const atliBob=(id,x,z)=>heightAt(x,z)>.2?0:(Math.sin(now()/430+(id|0)*.7)*.1+Math.sin(now()/260+x*.3)*.05);
+const tankG=(X,Z)=>{const h=heightAt(X,Z);return h>=.2||onDeck(X,Z)||nearDeck(X,Z)?unitY(UNITS.koc,X,Z):Math.max(h,-1.25)};     // in the shallows the tank goes down into the water instead of riding on top of it
+function tankLie(x,z,dir){const fx=Math.sin(dir),fz=Math.cos(dir),U0=UNITS.koc,h=(a,b)=>{const X=x+fx*a+fz*b,Z=z+fz*a-fx*b;return tankG(X,Z)+bumpAt(X,Z)};
   // nine points under the hull: the corners and the middle of each side carry the tracks, the centre the belly, so a log lying across under the middle lifts the tank too
   const fl=h(2.6,-1.5),fc=h(2.6,0),fr=h(2.6,1.5),ml=h(0,-1.6),mc=h(0,0),mr=h(0,1.6),bl=h(-2.6,-1.5),bc=h(-2.6,0),br=h(-2.6,1.5),f1=h(1.3,-1.5),f2=h(1.3,1.5),b1=h(-1.3,-1.5),b2=h(-1.3,1.5);
   const hf=Math.max(fl,fr,fc-.3,f1-.2,f2-.2),hb=Math.max(bl,br,bc-.3,b1-.2,b2-.2),hl=Math.max(fl,bl,ml,f1,b1),hr=Math.max(fr,br,mr,f2,b2),hm=Math.max(ml,mr,mc-.35);
-  return{y:Math.max((hf+hb)/2,(hl+hr)/2,hm,unitY(U0,x,z)),p:clamp(Math.atan2(hf-hb,5.2),-.5,.5),r:clamp(Math.atan2(hr-hl,3),-.45,.45)}}
+  return{y:Math.max((hf+hb)/2,(hl+hr)/2,hm,tankG(x,z)),p:clamp(Math.atan2(hf-hb,5.2),-.5,.5),r:clamp(Math.atan2(hr-hl,3),-.45,.45)}}
 function tankTick(o,x,z,dir,rdt,moving){
   if(o.tkx==null){o.tkx=x;o.tkz=z;o.odo=0;o.tmx=x;o.tmz=z}
   const d=Math.hypot(x-o.tkx,z-o.tkz);o.tkx=x;o.tkz=z;if(d<3)o.odo+=d;curTRD=(o.odo%.52);
@@ -3068,21 +3121,22 @@ function drawUnits(rdt){decalTick();for(const k in YARDM){const Y=YARDM[k];if(!Y
       if(u.type==='atli'){const aim=u.face!=null&&(u.drive||u.atk||u.foe||u.tgt);let d=(aim?u.face-(u.dir||0):0)-(u.ta||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;u.ta=(u.ta||0)+clamp(d,-rdt*(u.drive?7:4),rdt*(u.drive?7:4));curTA=u.ta;
         // it leans out of a turn and lifts its nose as it speeds up, settles nose-down as it slows
         const dd=u.pdir==null?0:angD(u.dir||0,u.pdir),sp=u.ppx==null?0:Math.hypot(gx-u.ppx,gz-u.ppz)/Math.max(rdt,.001);u.pdir=u.dir||0;u.ppx=gx;u.ppz=gz;u.asp=lerp(u.asp??sp,sp,Math.min(1,rdt*4));const ac=(sp-(u.asp0??sp));u.asp0=u.asp;
-        u.lean=lerp(u.lean||0,clamp(-dd/Math.max(rdt,.001)*.09,-.2,.2),Math.min(1,rdt*5));u.nose=lerp(u.nose||0,clamp(-ac*.012,-.09,.07),Math.min(1,rdt*3));curRoll=u.lean;tkP=(u.moving!==false?-.035:0)+u.nose+Math.sin(now()/260+u.id)*.006}
+        u.lean=lerp(u.lean||0,clamp(-dd/Math.max(rdt,.001)*.09,-.2,.2),Math.min(1,rdt*5));u.nose=lerp(u.nose||0,clamp(-ac*.012,-.09,.07),Math.min(1,rdt*3));const wv=heightAt(u.x,u.z)<.2;curRoll=u.lean+(wv?Math.sin(now()/520+u.id)*.05:0);tkP=(u.moving!==false?-.035:0)+u.nose+(wv?Math.sin(now()/380+u.id*1.3)*.035:Math.sin(now()/260+u.id)*.006)}
       if(u.type==='drone'){tkP=u.drive?(u.pitchD||0)+(u.dv?.35:0):u.dv?.55:u.moving!==false?.2:0;if(u.drive)curRoll=u.bank||0}
-      curId=u.id;curAm=u.ammo??BAL_AMMO;put(u.type,gx,gz,u.from,u.dir||0,u.moving!==false,u.deckY!=null?u.deckY:u.sink!=null?sinkY(u):u.dove!=null?-.45-u.dove*1.5:u.type==='denizalti'&&u.dy<-.5?u.dy:u.emerge>0?unitY(UNITS[u.type],u.x,u.z)-u.emerge*1.3:u.type==='atli'?Math.max(unitY(UNITS.atli,gx,gz),.05)+.06:u.type==='piyade'?hopY(u,gx,gz,rdt):u.type==='koc'?Math.max(hopY(u,gx,gz,rdt),u.tly??-9):null,tkP,u.atk&&u.type!=='koc'?clamp(1-u.cd/(u.cdM||1.2),0,1):null);
+      curId=u.id;curAm=u.ammo??BAL_AMMO;put(u.type,gx,gz,u.from,u.dir||0,u.moving!==false,u.deckY!=null?u.deckY:u.sink!=null?sinkY(u):u.dove!=null?-.45-u.dove*1.5:u.type==='denizalti'&&u.dy<-.5?u.dy:u.emerge>0?unitY(UNITS[u.type],u.x,u.z)-u.emerge*1.3:u.type==='atli'?atliBob(u.id,gx,gz)+Math.max(unitY(UNITS.atli,gx,gz),.05)+.06:u.type==='piyade'?hopY(u,gx,gz,rdt):u.type==='koc'?Math.max(hopY(u,gx,gz,rdt),u.tly??-9):null,tkP,u.atk&&u.type!=='koc'?clamp(1-u.cd/(u.cdM||1.2),0,1):null);
       if(u.type==='atli'){curTA=0;curRoll=0;if(u.moving!==false&&heightAt(u.x,u.z)<.2&&Math.random()<rdt*10){const f=u.dir||0,sd=Math.random()<.5?-1:1,x=u.x+Math.cos(f)*1.5*sd,z=u.z-Math.sin(f)*1.5*sd;puff(x,.5,z,1,1.6,.95,.35,.5)}     // spray thrown off the skirt
         if(u.moving!==false&&Math.random()<rdt*(heightAt(u.x,u.z)<.2?9:3)){const bx2=u.x-Math.sin(u.dir||0)*2.6,bz2=u.z-Math.cos(u.dir||0)*2.6;if(heightAt(u.x,u.z)<.2)ripple(bx2,bz2,3.2);else puff(bx2,heightAt(bx2,bz2)+.4,bz2,1,1.2,.72,.3,.6)}}
       if((u.type==='dalgic'||u.type==='denizalti'&&!hid)&&heightAt(u.x,u.z)<.2&&Math.random()<rdt*7){ripple(u.x,u.z,4.5);if(Math.random()<.5)boom(u.x,.3-heightAt(u.x,u.z),u.z,.45,'#eaf7ff')}}
     const tn0=now();for(const M of[D.remote,D.fading])for(const o of M.values()){if(o.sd==null)o.sd=Math.random()*1e3;curId=o.type==='balon'&&o.id!=null?o.id:o.sd;curAm=o.am??BAL_AMMO;const ox=o.x,oz=o.z;
       // drawn a moment behind the newest report, gliding between reports: smooth, and the hull and the guns turn just as they did on the other screen
-      {const S=rAt(o,tn0);if(S==='end'){M.delete(o.id);continue}if(S){o.x=S.x;o.z=S.z;if(S.y!=null){const oy=o.y==null?S.y:o.y;o.y=S.y;o.vy=(o.y-oy)/Math.max(rdt,1e-3)}else o.y=null;o.sD=S.d;o.ta=S.ta||0;o.ta2=S.ta2||0}}
+      {const S=rAt(o,tn0);if(S==='end'){M.delete(o.id);continue}if(S){const jx=S.x-o.x,jz=S.z-o.z,jd=jx*jx+jz*jz;if(o.drawn&&jd<64&&jd>1e-4){const k=Math.min(1,rdt*16);o.x+=jx*k;o.z+=jz*k}else{o.x=S.x;o.z=S.z}o.drawn=1;     // small corrections are eased in over a few frames instead of snapping
+        if(S.y!=null){const oy=o.y==null?S.y:o.y;o.y=S.y;o.vy=(o.y-oy)/Math.max(rdt,1e-3)}else o.y=null;o.sD=S.d;o.ta=S.ta||0;o.ta2=S.ta2||0}}
       if(o.fl&16)continue;curTA=o.type==='koc'||o.type==='gemi'||o.type==='atli'?o.ta||0:0;curTA2=o.type==='gemi'?o.ta2||0:0;
       if(o.bomb){o.bomb=0;if(o.type==='balon'){BTHROW.set(curId,now());const of2=BOFF.get(curId)||{x:0,z:0};ghostBomb(o.x+of2.x,20-5.3,o.z+of2.z,o.x+of2.x+(Math.random()-.5)*3,o.z+of2.z+(Math.random()-.5)*3)}
         else if(o.type==='ucak'){const d0=o.dir||0;for(let k=0;k<2;k++)setTimeout(()=>{const y=(o.y||28)-1.2;ghostBomb(o.x,y,o.z,o.x+Math.sin(o.dir||d0)*12+(Math.random()-.5)*3,o.z+Math.cos(o.dir||d0)*12+(Math.random()-.5)*3)},k*250)}}if(o.sD!=null)o.dir=o.sD;else{const mv=Math.hypot(o.x-ox,o.z-oz);if(mv>(naval(o.type)?.03:.01)){const w=Math.atan2(o.x-ox,o.z-oz);o.dir=o.dir==null?w:angLerp(o.dir,w,Math.min(1,rdt*(naval(o.type)?2.5:12)))}}let tkP=0;if(o.type==='koc'&&!(o.fl&2)){if(o.fl&1){if(now()-(o.fireT||0)>TANK_CD*1000){o.fireT=now()-Math.random()*300;const ga=(o.dir||0)+(o.ta||0),y0=unitY(UNITS.koc,o.x,o.z),m=tankBlast(o.x,o.z,ga,y0,camera.position.distanceToSquared(vp.set(o.x,y0,o.z))>260*260);fxAt(ME,o.x,o.z,'gemiTop');const tx=m.x+Math.sin(ga)*TANK_R*.8,tz=m.z+Math.cos(ga)*TANK_R*.8;tracer(m.x,m.y,m.z,tx,Math.max(heightAt(tx,tz),0)+2,tz,.07)}}
         const k=tankKick((now()-(o.fireT||-1e6))/1000);curRC=k[0];tkP=k[1]*Math.cos(o.ta||0);tankTick(o,o.x,o.z,o.dir||0,rdt,!(o.fl&4));{const T=tankLie(o.x,o.z,o.dir||0),k=Math.min(1,rdt*8);o.tlt=lerp(o.tlt||0,T.p,k);o.rol=lerp(o.rol||0,T.r,k);tkP-=o.tlt;curRoll=o.rol;if(o.y==null)o.ry=T.y}}
         const of=num(o.from,D.seat),oh=o.type==='denizalti'&&!subSeen(o.x,o.z,of);if(o.fl&2){o.ft+=rdt;if(naval(o.type)){curTA=0;put(o.type,o.x,o.z,of,o.dir||0,false,-.45-Math.max(0,o.ft-.6)**1.6*.9,Math.min(.55,o.ft*.16));if(o.ft<3&&Math.random()<rdt*2)boom(o.x+(Math.random()-.5)*8,2.5,o.z+(Math.random()-.5)*8,3,'#ff7a2a')}else put(o.type,o.x,o.z,of,o.dir||0,false,Math.max(1,20-13*o.ft*o.ft),o.ft*1.1)}else if(o.type==='fuze'&&o.y!=null){const sp=Math.hypot(o.vx||0,o.vz||0)||UNITS.fuze.sp,pt=-Math.atan2(o.vy||0,sp);put('fuze',o.x,o.z,of,o.dir||0,false,o.y,clamp(pt,-1.3,1.3));const b=Math.sin(o.dir||0),c=Math.cos(o.dir||0);flame(o.x-b*3.2,o.y,o.z-c*3.2,1.6,.12);if(Math.random()<.6)puff(o.x-b*3,o.y,o.z-c*3,1.3,2.2,.88,.3,.25)}
-        else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):o.type==='atli'?Math.max(unitY(UNITS.atli,o.x,o.z),.05)+.06:o.y!=null?o.y:o.type==='koc'&&o.ry!=null?o.ry:null,o.type==='ucak'?-.06:o.type==='drone'?(o.fl&4?0:.25):tkP,o.fl&1&&o.type!=='koc'?(now()/1200+o.sd)%1:null);if(o.type==='atli'&&!(o.fl&2)&&!(o.fl&4)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*6)ripple(o.x-Math.sin(o.dir||0)*2.6,o.z-Math.cos(o.dir||0)*2.6,3.2);if((o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
+        else put(o.type,o.x,o.z,of,o.dir||0,!(o.fl&4),o.type==='denizalti'?(oh?-2.9:-1.25):o.type==='atli'?atliBob(o.id,o.x,o.z)+Math.max(unitY(UNITS.atli,o.x,o.z),.05)+.06:o.y!=null?o.y:o.type==='koc'&&o.ry!=null?o.ry:null,o.type==='ucak'?-.06:o.type==='drone'?(o.fl&4?0:.25):tkP,o.fl&1&&o.type!=='koc'?(now()/1200+o.sd)%1:null);if(o.type==='atli'&&!(o.fl&2)&&!(o.fl&4)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*6)ripple(o.x-Math.sin(o.dir||0)*2.6,o.z-Math.cos(o.dir||0)*2.6,3.2);if((o.type==='dalgic'||o.type==='denizalti'&&!oh)&&heightAt(o.x,o.z)<.2&&Math.random()<rdt*7)ripple(o.x,o.z,4.5)}
   }
   for(const k of UKEYS)for(const m of IM[k]){const was=m.count;m.count=n[k];m.visible=n[k]>0;if(n[k]||was){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}
   chrFlush();
@@ -3214,7 +3268,7 @@ function midVis(){const g=new THREE.Group(),N=192,r0=MID.r-1.6,r1=MID.r,pos=new 
   for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);for(let k=0;k<2;k++){const r=k?r1:r0,x=MID.x+c*r,z=MID.z+sn*r;pos.set([x,yAt(x,z),z],(i*2+k)*3)}if(i<N){const a0=i*2;idx.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(idx);
   const mat=new THREE.MeshBasicMaterial({color:'#ffd84a',transparent:true,opacity:.75,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});const ring=new THREE.Mesh(geo,mat);ring.renderOrder=3;ring.frustumCulled=false;g.add(ring);
-  if(DUEL){const sm=new THREE.MeshStandardMaterial({color:'#6b5232',roughness:.8}),gm=new THREE.MeshStandardMaterial({color:'#ffd84a',metalness:.5,roughness:.35,emissive:'#5a4210'});for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=MID.x+Math.cos(a)*(MID.r+.4),z=MID.z+Math.sin(a)*(MID.r+.4),y=yAt(x,z);const st=new THREE.Mesh(new THREE.CylinderGeometry(.1,.13,1.6,6),sm);st.position.set(x,y+.7,z);st.castShadow=true;g.add(st);const tp=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),gm);tp.position.set(x,y+1.55,z);g.add(tp)}}     // gilded stakes mark the ring
+  if(false){const sm=new THREE.MeshStandardMaterial({color:'#6b5232',roughness:.8}),gm=new THREE.MeshStandardMaterial({color:'#ffd84a',metalness:.5,roughness:.35,emissive:'#5a4210'});for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=MID.x+Math.cos(a)*(MID.r+.4),z=MID.z+Math.sin(a)*(MID.r+.4),y=yAt(x,z);const st=new THREE.Mesh(new THREE.CylinderGeometry(.1,.13,1.6,6),sm);st.position.set(x,y+.7,z);st.castShadow=true;g.add(st);const tp=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),gm);tp.position.set(x,y+1.55,z);g.add(tp)}}     // gilded stakes mark the ring
   if(false){     // the old standing stones round the middle island, some fallen, between the four roads
     const st=new THREE.MeshStandardMaterial({color:'#a49c8c',roughness:.95});for(let k=0;k<12;k++){const a=k/12*Math.PI*2+.26;if(Math.abs(((a%(Math.PI/2))+Math.PI/2)%(Math.PI/2)-Math.PI/4)<.28)continue;const r=MID.r+2.6,x=Math.cos(a)*r,z=Math.sin(a)*r,y=heightAt(x,z),hgt=k%3===1?1.4:3+(k%2)*1.2;
       const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,hgt,.8),st);m.position.set(x,y+hgt/2-.15,z);m.rotation.y=-a;if(k%3===1){m.rotation.z=1.45;m.position.y=y+.45}m.castShadow=m.receiveShadow=true;g.add(m)}
@@ -3255,9 +3309,9 @@ function aimRemote(dt){
   for(const D of P){if(!D.on||D.dead||local(D))continue;
     if(scan){const home=castlePos(D.seat);let kb=null,kd=KEEP.menzil+4;
       for(const t of D.towers){if(!HEAD[t.type])continue;const r=TOWERS[t.type].menzil+(t.lvl-1)*3+4;let b=null,bd=r;
-        for(const o of D.remote.values()){if(o.fl&2)continue;const of=num(o.from,D.seat);if(of===D.seat||allied(of,D.seat))continue;const d=Math.hypot(o.x-t.x,o.z-t.z);if(d<bd){bd=d;b=o}}
+        for(const o of D.remote.values()){if(o.fl&2||now()-(o.st||0)>900)continue;const of=num(o.from,D.seat);if(of===D.seat||allied(of,D.seat))continue;const d=Math.hypot(o.x-t.x,o.z-t.z);if(d<bd){bd=d;b=o}}
         t.rt=b?{x:b.x,z:b.z}:null}
-      for(const o of D.remote.values()){if(o.fl&2)continue;const of=num(o.from,D.seat);if(of===D.seat||allied(of,D.seat))continue;const d=Math.hypot(o.x-home.x,o.z-home.z);if(d<kd){kd=d;kb=o}}
+      for(const o of D.remote.values()){if(o.fl&2||now()-(o.st||0)>900)continue;const of=num(o.from,D.seat);if(of===D.seat||allied(of,D.seat))continue;const d=Math.hypot(o.x-home.x,o.z-home.z);if(d<kd){kd=d;kb=o}}
       if(kb&&CARCH[D.seat])for(const q of CARCH[D.seat])q.want=Math.atan2(-(kb.z-q.z),kb.x-q.x),q.shT=now(),ARCHD=true;
 }
     for(const t of D.towers)if(t.rt&&HEAD[t.type])t.yaw=turnTo(t.yaw||0,Math.atan2(-(t.rt.z-t.z),t.rt.x-t.x),HEAD[t.type].rate*dt)}
@@ -3652,9 +3706,10 @@ function droneDrive(D,u,dt){const C=DRIVE.drone,me=DRV&&DRV.u===u;let jx=me?DRV.
   if(me){if(keys.has('a')||keys.has('arrowleft'))jx=-1;else if(keys.has('d')||keys.has('arrowright'))jx=1;if(keys.has('w')||keys.has('arrowup'))jy=-1;else if(keys.has('s')||keys.has('arrowdown'))jy=1;DRV.cd=Math.max(0,DRV.cd-dt);if(keys.has(' ')&&DRV.cd<=0)driveFire();driveThreat(D,u,dt)}
   const gy=Math.max(heightAt(u.x,u.z),0);if(u.alt==null)u.alt=gy+2;u.foe=null;u.lock=null;u.tgt=null;u.ftgt=null;u.siege=false;u.moving=true;u.atk=false;
   let up=me?(DRV.up||0):0;if(me){if(keys.has('r')||keys.has('pageup')||keys.has('e'))up=1;else if(keys.has('f')||keys.has('pagedown')||keys.has('q'))up=-1}
-  u.hd2-=jx*C.turn*dt;u.alt=Math.min(u.alt+up*8*dt,gy+38);const want=jy<-.15?C.sp*Math.min(1,-jy*1.15):jy>.15?-C.sp*.4*Math.min(1,jy*1.15):0;u.spd=lerp(u.spd||0,want,Math.min(1,dt*(want?1.8:3)));u.dv=up<0&&u.spd>8;u.pitchD=lerp(u.pitchD||0,clamp(u.spd/C.sp,-.5,1)*.32,Math.min(1,dt*4));
+  if(Math.abs(jx)<.15)jx=0;if(Math.abs(jy)<.15)jy=0;     // a dead zone, so a thumb resting on the stick does not set it drifting
+  u.yr=lerp(u.yr||0,-jx*C.turn*(.55+.45*Math.min(1,Math.abs(jx)*1.3)),Math.min(1,dt*6));u.hd2+=u.yr*dt;u.alt=Math.min(u.alt+up*8*dt,gy+38);const want=jy<-.15?C.sp*Math.min(1,-jy*1.15):jy>.15?-C.sp*.4*Math.min(1,jy*1.15):0;u.spd=lerp(u.spd||0,want,Math.min(1,dt*(want?1.8:3)));u.dv=up<0&&u.spd>8;u.pitchD=lerp(u.pitchD||0,clamp(u.spd/C.sp,-.5,1)*.32,Math.min(1,dt*4));
   const ex=Math.abs(u.x)>WB-6||Math.abs(u.z)>WB-6;if(ex){const w=Math.atan2(-u.x,-u.z);u.hd2=turnTo(u.hd2,w,2*dt)}
-  u.x+=Math.sin(u.hd2)*u.spd*dt;u.z+=Math.cos(u.hd2)*u.spd*dt;u.x=clamp(u.x,-WB,WB);u.z=clamp(u.z,-WB,WB);u.hd=u.hd2;u.bank=lerp(u.bank||0,-jx*.5,Math.min(1,dt*4));u.deckY=u.alt;
+  u.x+=Math.sin(u.hd2)*u.spd*dt;u.z+=Math.cos(u.hd2)*u.spd*dt;u.x=clamp(u.x,-WB,WB);u.z=clamp(u.z,-WB,WB);u.hd=u.hd2;u.bank=lerp(u.bank||0,-jx*.35,Math.min(1,dt*4));u.deckY=u.alt;
   u.path=polyPath([{x:u.x,z:u.z},{x:u.x+.01,z:u.z}]);u.s=0;u.end=0;
   if(droneCrash(D,u))droneHit(D,u,u.x,u.z,Math.max(u.alt,surfaceY(u.x,u.z)),true)}
 function driveTick(D,u,dt){
@@ -3675,14 +3730,15 @@ function driveTick(D,u,dt){
     if(DRV&&DRV.u===u){let up=DRV.up||0;if(keys.has('r')||keys.has('pageup')||keys.has('e'))up=1;else if(keys.has('f')||keys.has('pagedown')||keys.has('q'))up=-1;     // climb or sink the balloon: lower bombs land truer, higher it is safer from guns
       if(up){const lo=surfaceY(u.x,u.z)+10;u.balt=clamp((u.balt??20)+up*4*dt,lo,34);u.deckY=u.balt}}}
   if(false&&u.type==='atli'&&!(u.jumpT>0)&&(u.spd||0)>6){const fx=Math.sin(u.hd2),fz=Math.cos(u.hd2);for(const o of obstacles()){if(o.h==null||o.h>2.7||o.cs!=null||o.sea)continue;const dx=o.x-u.x,dz=o.z-u.z,a=dx*fx+dz*fz,b=Math.abs(dx*fz-dz*fx);if(a>0&&a<o.r+3.2&&b<o.r+1){u.jumpT=.75;u.jv=8.5;fxAt(ME,u.x,u.z,'atli');break}}}
-  if(Math.abs(u.spd||0)>.05){const sx=Math.sin(u.hd2)*u.spd*dt,sz=Math.cos(u.hd2)*u.spd*dt,ok=(x,z)=>driveOk(u,x,z),
+  if(u.type==='atli'){const wet=heightAt(u.x,u.z)<.2,k=Math.min(1,dt*(wet?1.3:4.5));u.dvx=lerp(u.dvx??0,Math.sin(u.hd2)*(u.spd||0),k);u.dvz=lerp(u.dvz??0,Math.cos(u.hd2)*(u.spd||0),k)}     // on water it slides through its turns, on land it grips
+  if(Math.abs(u.spd||0)>.05||u.type==='atli'&&Math.hypot(u.dvx||0,u.dvz||0)>.3){const sx=u.type==='atli'?u.dvx*dt:Math.sin(u.hd2)*u.spd*dt,sz=u.type==='atli'?u.dvz*dt:Math.cos(u.hd2)*u.spd*dt,ok=(x,z)=>driveOk(u,x,z),
       go=(x,z)=>{const q=pushOut(u,x,z,dt);if(u.type==='koc'&&barrelHit(u,q.x,q.z,(u.dir??u.hd2)+(u.ta||0))&&!barrelHit(u,u.x,u.z,(u.dir??u.hd2)+(u.ta||0)))return false;if(ok(q.x,q.z)){const moved=Math.hypot(q.x-u.x,q.z-u.z);u.x=q.x;u.z=q.z;return moved>Math.hypot(sx,sz)*.15}return false};
-    if(!go(u.x+sx,u.z+sz)){if(!(go(u.x+sx,u.z)||go(u.x,u.z+sz)))u.spd*=.3;else u.spd*=.85}     // slide along a shore, a wall or a tree rather than stick to it
-    u.moving=Math.abs(u.spd)>.3;if(u.type==='koc'&&u.moving)driveRam(D,u,dt)}
+    if(!go(u.x+sx,u.z+sz)){if(!(go(u.x+sx,u.z)||go(u.x,u.z+sz))){u.spd*=.3;if(u.dvx!=null){u.dvx*=.3;u.dvz*=.3}}else u.spd*=.85}     // slide along a shore, a wall or a tree rather than stick to it
+    u.moving=Math.abs(u.spd)>.3;if(u.type==='koc'&&u.moving)driveRam(D,u,dt);if(u.type==='atli')midPoleKnock(u)}
   u.path=polyPath([{x:u.x,z:u.z},{x:u.x+.01,z:u.z}]);u.s=0;u.end=0;u.off=false}
 // a driven tank knocks trees flat and runs men down: whoever it hits is hurt and thrown aside, a horse too
 function driveRam(D,u,dt){const sp=Math.abs(u.spd||0),fx=Math.sin(u.hd2)*Math.sign(u.spd||1),fz=Math.cos(u.hd2)*Math.sign(u.spd||1);
-  for(const p of PROPS)if(p.alive&&!p.k.startsWith('rock')&&Math.abs(p.x-u.x)<3.4&&Math.abs(p.z-u.z)<3.4&&Math.hypot(p.x-u.x,p.z-u.z)<3){breakProp(p,u.x,u.z);OBST=null;fxAt(ME,p.x,p.z,'vur')}
+  for(const p of PROPS){if(!p.alive||p.k.startsWith('rock')||Math.abs(p.x-u.x)>6||Math.abs(p.z-u.z)>6)continue;const dx=p.x-u.x,dz=p.z-u.z,al=clamp(dx*fx+dz*fz,-2.6,3.6),q=Math.hypot(dx-fx*al,dz-fz*al);if(q<1.9+.25*p.s){breakProp(p,u.x-fx*1.5,u.z-fz*1.5);OBST=null;fxAt(ME,p.x,p.z,'vur')}}     // the bow plate meets the tree first: it goes over the moment the hull touches it, away from the tank
   if(sp<1.2)return;
   for(const E of P){if(!E.on||!local(E))continue;for(const o of E.units){if(o===u||o.done||o.hp<=0||o.fall!=null||o.ret||allied(o.from,u.from)||flies(UNITS[o.type])||naval(o.type))continue;
     const dx=o.x-u.x,dz=o.z-u.z,d=Math.hypot(dx,dz),ahead=dx*fx+dz*fz;if(d>3.6||ahead<-.5)continue;
@@ -3695,6 +3751,7 @@ function driveThreat(D,u,dt){const Y=UNITS[u.type].yol,uy=u.type==='ucak'||u.typ
       const r=u.type==='gemi'?shipR(t):T.menzil+(t.lvl-1)*3,d=Math.hypot(u.x-t.x,u.z-t.z);if(d>r)continue;
       t.dcd=(t.dcd||0)-dt;t.yaw=turnTo(t.yaw||0,Math.atan2(-(u.z-t.z),u.x-t.x),(HEAD[t.type]?HEAD[t.type].rate:6)*dt);t.rt={x:u.x,z:u.z};if(t.dcd>0)continue;t.dcd=1/T.hiz;t.kick=t.type==='ok'?.25:.4;const dmg=T.dmg*(1+.6*(t.lvl-1)),gy=heightAt(t.x,t.z)+(t.top||5);
       if(t.type==='top'){const dur=.35+d/55;shell(null,t.x,gy,t.z,u.x,u.z,dur,.4+d*.07,'art',(x,z)=>{if(Math.hypot(u.x-x,u.z-z)<5)u.hp-=dmg;explode(x,z,1.1)},u.type==='gemi'?.6:null)}
+      else if(TOWERS[t.type].gudumlu){homing(D,t.x,gy+.6,t.z,u,dmg);fxAt(ME,t.x,t.z,'roket')}     // a rocket you can watch come for you, smoke trail and all
       else{tracer(t.x,gy,t.z,u.x,uy,u.z,.08);u.hp-=dmg;fxAt(ME,t.x,t.z,t.type==='hava'?'flak':'okcu');fxAt(ME,u.x,u.z,t.type==='ok'?'okcu':'flak');if(t.type!=='ok')boom(u.x,uy,u.z,1.2,'#ffb060')}}
     {const A=CARCH[E.seat],H=achOf(E);if(A&&u.type!=='denizalti'&&Y!=='ucak')for(let k=0;k<4;k++){if(H[k]<=0)continue;const q=A[k];if(Math.hypot(u.x-q.x,u.z-q.z)>KEEP.menzil)continue;const key='dk'+k;E[key]=(E[key]||0)-dt;if(E[key]>0)continue;     // the marksmen on the castle walls fire at a unit you drive too
       E[key]=1/KEEP.hiz;u.hp-=KEEP.dmg;q.shT=now();q.want=Math.atan2(-(u.z-q.z),u.x-q.x);tracer(q.x,q.y+2.1,q.z,u.x,uy,u.z);fxAt(ME,q.x,q.z,'okcu');sparks(u.x,u.z)}}
@@ -3776,7 +3833,7 @@ function driveFrame(){if(!DRV)return;const u=DRV.u;
   if(DRV.type==='ucak'){const lb=u.toT<3?TL('Kalkıyor','Taking off'):u.ammo>0?`${TL('Bomba','Bomb')} ${u.ammo}/${PLANE_AMMO}`:TL('Bomba bitti','No bombs'),sm=f.querySelector('small');if(sm.textContent!==lb)sm.textContent=lb;f.classList.toggle('wait',r>0||u.toT<3||!(u.ammo>0))}
   if(DRV.type==='balon'){const lb=u.reload?TL('Yükleniyor','Loading'):u.ammo>0?`${TL('Bomba','Bomb')} ${u.ammo}/${BAL_AMMO}`:TL('Dolduruluyor','Going to load'),ic=u.ammo>0||u.reload?'💣':'🔄',sm=f.querySelector('small'),b=f.querySelector('b');if(sm.textContent!==lb)sm.textContent=lb;if(b.textContent!==ic)b.textContent=ic}}
 // the chase camera sits behind and above the unit, looking past it to where the crosshair points
-function driveCam(dt){const u=DRV.u,C=DRIVE[DRV.type],k=Math.min(1,dt*14);if((DRV.type==='ucak'||DRV.type==='drone')&&!drvLook)DRV.yaw=angLerp(DRV.yaw,u.hd2+Math.PI,Math.min(1,dt*(DRV.type==='drone'?4:2.2)));
+function driveCam(dt){const u=DRV.u,C=DRIVE[DRV.type],k=Math.min(1,dt*14);if((DRV.type==='ucak'||DRV.type==='drone')&&!drvLook)DRV.yaw=angLerp(DRV.yaw,u.hd2+Math.PI,Math.min(1,dt*(DRV.type==='drone'?7:2.2)));
   u.vgx=u.vgx==null?u.x:lerp(u.vgx,u.x,k);u.vgz=u.vgz==null?u.z:lerp(u.vgz,u.z,k);
   const ZM=DRVZ,gx=u.vgx,gz=u.vgz,gy=DRV.type==='ucak'||DRV.type==='drone'?(u.alt??10):DRV.type==='balon'?(u.balt??20):DRV.type==='gemi'?0:unitY(UNITS[DRV.type],gx,gz),p=DRV.pitch,d=C.cam*ZM,sy=Math.sin(DRV.yaw),cy=Math.cos(DRV.yaw);
   let dd=d;{const O=obstacles(),cp=Math.cos(p),spn=Math.sin(p);for(let k=2;k<=d;k+=.75){const x=gx+sy*cp*k,z=gz+cy*cp*k,y=gy+C.h+spn*k-.6;let hit=false;
@@ -3786,7 +3843,7 @@ function driveCam(dt){const u=DRV.u,C=DRIVE[DRV.type],k=Math.min(1,dt*14);if((DR
   DRV.cd2=DRV.cd2==null?dd:dd<DRV.cd2?lerp(DRV.cd2,dd,Math.min(1,dt*12)):lerp(DRV.cd2,dd,Math.min(1,dt*2));const dn=DRV.cd2;     // quick to pull in, slow to back out
   let cx=gx+sy*Math.cos(p)*dn,cz=gz+cy*Math.cos(p)*dn,ch=gy+C.h*(.55+.45*ZM)*(.45+.55*dn/d)+Math.sin(p)*dn;const gnd=Math.max(heightAt(cx,cz),0)+2;if(ch<gnd)ch=gnd;
   quake*=Math.max(0,1-dt*6);const q=quake?(Math.random()-.5)*quake*.5:0;
-  camera.position.set(cx+q,ch,cz+q);camera.lookAt(gx-sy*12,gy+C.h*.55,gz-cy*12);
+  camera.position.set(cx+q,ch,cz+q);{const f=DRV.type==='drone'?clamp((ZM-.6)/1.1,0,1):1;camera.lookAt(gx-sy*12*f,gy+C.h*.55*f+(DRV.type==='drone'?.35*(1-f):0),gz-cy*12*f)}     // a drone at the nearest zoom sits right in the middle of the screen
   view.x=view.tx=gx;view.z=view.tz=gz;view.d=view.td=80;view.yaw=view.tyaw=DRV.yaw;followSun()}
 // the landing ring and the reach of the gun, drawn on the overlay
 function driveOverlay(){if(!DRV)return;const u=DRV.u,T=driveAim();
@@ -4409,11 +4466,11 @@ function drawOverlay(){
     oc.fillStyle='rgba(0,0,0,.6)';oc.fillRect(x-36,y,72,7);oc.fillStyle=D.dead?'#777':TEAM[D.seat];oc.fillRect(x-36,y,72*D.hp/CASTLE_HP,7);
     const label=D.name+(target===D.seat?' ◎ HEDEF':'');oc.strokeText(label,x,y-5);oc.fillStyle='#fff';oc.fillText(label,x,y-5)}
   if(view.d<190){
-    let n=0;const bar=(type,x,z,pct)=>{
-      if(n>140)return;vp.set(x,unitY(UNITS[type],x,z)+(type==='balon'?10:type==='koc'?5.5:type==='atli'?5:4.8),z).project(camera);if(vp.z>1)return;
+    let n=0;const bar=(type,x,z,pct,ay)=>{
+      if(n>140)return;vp.set(x,type==='drone'&&ay!=null?ay+1.6:type==='balon'&&ay!=null?ay+10:unitY(UNITS[type],x,z)+(type==='balon'?10:type==='koc'?5.5:type==='atli'?4:4.8),z).project(camera);if(vp.z>1)return;
       const sx=(vp.x+1)/2*W,sy=(1-vp.y)/2*H;if(off(sx,sy))return;n++;const w=type==='balon'||type==='koc'?30:22;
       oc.fillStyle='rgba(0,0,0,.7)';oc.fillRect(sx-w/2-1,sy-1,w+2,5);oc.fillStyle=pct>.5?'#62d98f':pct>.25?'#f2c23a':'#ec5840';oc.fillRect(sx-w/2,sy,w*clamp(pct,0,1),3)};
-    for(const D of P){for(const u of D.units)if(u.fall==null&&(u.type!=='denizalti'||subSeen(u.x,u.z,u.from)))bar(u.type,u.x,u.z,u.hp/UNITS[u.type].hp);for(const o of D.remote.values())if(!(o.fl&2)&&(o.type!=='denizalti'||subSeen(o.x,o.z,num(o.from,D.seat))))bar(o.type,o.x,o.z,o.pct)}
+    for(const D of P){for(const u of D.units)if(u.fall==null&&(u.type!=='denizalti'||subSeen(u.x,u.z,u.from)))bar(u.type,u.x,u.z,u.hp/UNITS[u.type].hp,u.type==='drone'?u.alt:u.type==='balon'?u.balt:null);for(const o of D.remote.values())if(!(o.fl&2)&&(o.type!=='denizalti'||subSeen(o.x,o.z,num(o.from,D.seat))))bar(o.type,o.x,o.z,o.pct,o.y)}
     for(const t of ME.towers)if(t.bt>0){vp.set(t.x,heightAt(t.x,t.z)+(t.up?(t.top||5)+3:4),t.z).project(camera);if(vp.z>1)continue;const sx=(vp.x+1)/2*W,sy=(1-vp.y)/2*H;if(off(sx,sy))continue;
       const k=clamp(1-t.bt/t.BT,0,1);oc.fillStyle='rgba(0,0,0,.75)';oc.fillRect(sx-17,sy-1,34,7);oc.fillStyle='#f4c430';oc.fillRect(sx-16,sy,32*k,5)}}
   const scr=(x,y,z)=>{vp.set(x,y,z).project(camera);return vp.z>1?null:[(vp.x+1)/2*W,(1-vp.y)/2*H]};
