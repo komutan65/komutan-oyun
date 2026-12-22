@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {SES} from './ses.js?v=20261222b';
+import {SES} from './ses.js?v=20261222c';
 import {loadHorses} from './meydan/at.js?v=20261213c';
 /* Dört Cephe. Each client simulates its own square (and any computer rivals);
    units sent to a player are simulated by that player. Others see 2 snapshots a second. */
@@ -12,7 +12,7 @@ const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 // ---------- rules ----------
 let BUILD_T={denizalti:16,gemi:20},TBUILD={ok:7,top:10,hava:9,roket:14,duvar:2.5},WMAX=12,RUNWAY_COST=200,MS_COST=100,MS_T=10,MS_HP=120,RUNWAY_T=12,YARD_COST=100,YARD_T=15,MAX_SHIPS=4,PLANE_T=12,SHIP_SEE=80,SHIP_STAND=95,SUB_TIME=16,WALL=3,START_MONEY=1000,HOARD0=1200,HOARD1=2000,CASTLE_HP=500,TRICKLE=0.5,MAX_TOWERS=40;
 // a base trains one soldier at a time and fields a limited army, so nobody can flood the map
-let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='78';
+let TRAIN={piyade:2,atli:3.5,koc:12,balon:6,drone:2.5},POP={piyade:1,atli:1,koc:4,balon:2,drone:1},POP_CAP=40,FUZE_CD=6,DBR_FIX=100,VER='79';
 // the lesson: an empty 1v1 map where nothing costs anything and nothing has to be waited for
 const TUT=!!(A&&A.tutorial);
 if(TUT){BUILD_T={denizalti:.5,gemi:.5};for(const k in TBUILD)TBUILD[k]=.2;RUNWAY_T=YARD_T=PLANE_T=.5;FUZE_CD=.5;TRAIN={piyade:.2,atli:.2,koc:.2,balon:.2,drone:.2}}
@@ -588,7 +588,7 @@ function spawn(R,type,from,o){
     u.via=[...pre,v0,{x:ln[0]-dx*h,z:ln[1]-dz*h},{x:ln[0]+dx*(h+100),z:ln[1]+dz*(h+100)}];u.vb=pre.length+1;u.lane=0}
   if(type==='ucak'&&o&&o.hp)u.hp=clamp(num(o.hp,U.hp),1,U.hp);
   if(type==='gemi'){let e=path.len-20;for(let q=0;q<path.len;q+=2){const p=pointOn(path,q);if(Math.hypot(p.x-b.x,p.z-b.z)<80){e=q;break}}u.end=e}
-  if(type==='ucak'){u.ph=RWY[from]?'roll':'fly';u.spd=0;u.nb=0;u.dropT=0;u.hd=Math.atan2(pts[1].x-pts[0].x,pts[1].z-pts[0].z);u.alt=RWY[from]?heightAt(u.x,u.z)+1.3:28}
+  if(type==='ucak'){u.ph=RWY[from]?'roll':'fly';u.spd=0;u.nb=0;u.dropT=0;u.hd=Math.atan2(pts[1].x-pts[0].x,pts[1].z-pts[0].z);u.alt=RWY[from]?heightAt(u.x,u.z)+1.3:28;const H=RWY[from]&&hangOf(from);if(H){u.x=u.px=H.x;u.z=u.pz=H.z;u.dir=u.hd;u.gate=0}}     // it starts from inside its hangar, nose to the doors
   if(type==='fuze'){const e=path.pts[path.pts.length-1];u.tx=e.x;u.tz=e.z;u.y0=Math.max(heightAt(a.x,a.z),0)+KH+1.8;if(o&&typeof o.lock==='number')u.lockT=o.lock}
   if(type==='balon'||type==='fuze')R.airSeen++;
 }
@@ -1386,7 +1386,7 @@ function planeTick(D,u,dt,home){
   const from=u.from,bomb=(x,z)=>{u.bT=now();const d0=Math.hypot(x-u.x,z-u.z);shell(D,u.x,u.alt-1.2,u.z,x,z,1.1+d0*.01,0,'bomb',(x,z)=>{explode(x,z,2.4);crater(x,z,3.4);fxAt(D,x,z,'bomba');blast(D,x,z,8,175,55,from,85);if(D.seat!==from)for(const t of D.towers.slice())if(t.type==='duvar'&&Math.hypot(t.x-x,t.z-z)<7){explode(t.x,t.z,1.6);removeTower(D,t)}})};     // heavy bombs: walls under them go down outright
   const drop=()=>{u.dropT-=dt;if(u.dropT>0||u.nb>=12)return;u.dropT=.3;u.nb++;bomb(u.x+Math.sin(u.hd)*12,u.z+Math.cos(u.hd)*12)};
   const over=()=>seatAt(u.x,u.z)===D.seat&&(Math.hypot(u.x-home.x,u.z-home.z)<46||D.towers.some(t=>t.type!=='duvar'&&Math.hypot(t.x-u.x,t.z-u.z)<9));
-  if(u.ph==='roll'){const dx=rw.b.x-rw.a.x,dz=rw.b.z-rw.a.z,l=Math.hypot(dx,dz);u.spd=Math.min(U.sp,u.spd+dt*8);u.x+=dx/l*u.spd*dt;u.z+=dz/l*u.spd*dt;
+  if(u.ph==='roll'){const dx=rw.b.x-rw.a.x,dz=rw.b.z-rw.a.z,l=Math.hypot(dx,dz);u.moving=true;if((u.gate=(u.gate??9)+dt)<1.35){u.spd=0;u.alt=heightAt(u.x,u.z)+1.3;return}u.spd=Math.min(U.sp,u.spd+dt*(u.gate<3?5:9));u.x+=dx/l*u.spd*dt;u.z+=dz/l*u.spd*dt;
     const gone=Math.hypot(u.x-rw.a.x,u.z-rw.a.z);u.alt=heightAt(u.x,u.z)+1.3+Math.max(0,gone-l*.65)*.5;crush(u);if(gone>=l){u.ph='fly';fxAt(D,u.x,u.z,'roket')}return}
   if(u.ph!=='land'&&u.ph!=='final')u.alt=Math.min(PALT,u.alt+dt*6);
   if(u.ph==='fly'&&u.via&&(u.wi||0)<u.via.length){const wi=u.wi||0,w=u.via[wi];steer(w.x,w.z,1.1);fwd(U.sp);
@@ -1869,22 +1869,27 @@ function buildWater(){
         vec2 pa=(w.xz-fd*ph*17.)*.42,pb=(w.xz-fd*ph2*17.)*.42+vec2(7.31,3.17);float e=.12;
         float c0=mix(wave(pa),wave(pb),wb);
         float c3=mix(wave3(pa),wave3(pb),wb);vec3 N=normalize(vec3(c3-mix(wave3(pa+vec2(e,0.)),wave3(pb+vec2(e,0.)),wb),e*2.2,c3-mix(wave3(pa+vec2(0.,e)),wave3(pb+vec2(0.,e)),wb)));
-        float far=smoothstep(22.,130.,length(cameraPosition-w));N=normalize(mix(N,vec3(0.,1.,0.),far*.84));     // far water lies calm: small waves seen from far away only make a grainy flicker
-        vec3 V=normalize(cameraPosition-w);float fr=(.03+.97*pow(1.-max(dot(N,V),0.),5.))*(1.-far*.35);
+        float dst=length(cameraPosition-w),far=smoothstep(70.,280.,dst);
+        // a long slow swell under the small waves: it tilts and shades the water in broad moving bands, so the sea rolls instead of lying flat
+        vec2 sq=w.xz*.052+vec2(t*.085,t*.05),sr=vec2(w.x*.8-w.z*.6,w.x*.6+w.z*.8)*.021-vec2(t*.03,-t*.022);float sw=n(sq)*.62+n(sr)*.38,sx=n(sq+vec2(.35,0.))*.62+n(sr+vec2(.11,.08))*.38,open=smoothstep(3.,14.,bank);
+        N=normalize(N+vec3(sw-sx,0.,(sw-.5)*.35)*.5*open);N=normalize(mix(N,vec3(0.,1.,0.),far*.42));
+        vec3 V=normalize(cameraPosition-w);float fr=(.03+.97*pow(1.-max(dot(N,V),0.),5.));
         vec3 sky=mix(skH,skT,clamp(reflect(-V,N).y,0.,1.));
         float depth=smoothstep(.1,8.,bank);
         vec3 body=mix(vec3(.2,.62,.6),vec3(.03,.32,.42),smoothstep(0.,3.5,bank));
         body=mix(body,vec3(.01,.11,.2),smoothstep(3.,10.,bank));body=mix(body,vec3(.008,.07,.16),smoothstep(14.,60.,bank));
-        float cau=(1.-far*.5)*pow(n(w.xz*.9+t*.5+N.xz*2.)*n(w.xz*.7-t*.4),1.5)*1.8;body+=cau*vec3(.3,.36,.3)*(1.-depth);
+        float cau=pow(n(w.xz*.9+t*.5+N.xz*2.)*n(w.xz*.7-t*.4),1.5)*1.8;body+=cau*vec3(.3,.36,.3)*(1.-depth);
         float st=n(vec2(across*1.3+N.x*2.,along*.1-t*.7*sign(along)))*n(vec2(across*.5,along*.22-t*.45*sign(along)));
         body+=vec3(.06,.11,.13)*smoothstep(.15,.6,st)*smoothstep(.5,3.,bank)*rv*(1.-smoothstep(95.,165.,max(abs(w.x),abs(w.z))));
+        body*=1.+(sw-.5)*.75*open;body+=vec3(.0,.055,.065)*smoothstep(.52,.8,sw)*open;     // crests let the light through, troughs go deep blue
         vec3 c=mix(body*litC,sky,fr*.85);
         vec3 Hv=normalize(sun+V);float sp=pow(max(dot(N,Hv),0.),420.);
-        c+=spC*sp*1.25*(1.-far*.9)+spC*smoothstep(.76,.86,n(w.xz*2.3+N.xz*7.+t*.6))*pow(max(dot(N,Hv),0.),60.)*.3;
+        c+=spC*sp*1.25+spC*smoothstep(.76,.86,n(w.xz*2.3+N.xz*7.+t*.6))*pow(max(dot(N,Hv),0.),60.)*.3;
         float wob=(n(w.xz*.55+t*.2)-.5)*1.3;
         float edge=smoothstep(.5,.0,bank-.15+wob*1.1+sin(t*.8+along*.2)*.14);
         float roll=smoothstep(.8,.98,sin(bank*2.3-t*1.25+wob*3.))*(1.-smoothstep(.3,3.6,bank))*smoothstep(.25,.6,n(w.xz*.8-t*.1)+.15);
-        float fm=max(max(edge,roll),smoothstep(.72,.9,c0)*.14*(1.-far));
+        float fm=max(max(edge,roll),smoothstep(.72,.9,c0)*.14);
+        float cap=smoothstep(.60,.76,c0)*smoothstep(.55,.78,sw)*open*(.55+.45*n(w.xz*2.1-t*.5));fm=max(fm,cap*.62);     // white horses, only where a swell crest and a wave meet
         c=mix(c,vec3(.93,.97,.96)*litC,fm*.85);
         float f=smoothstep(430.,1250.,length(w-cameraPosition));
         gl_FragColor=vec4(mix(c,fogC,f),max(mix(.42,.97,depth)*smoothstep(-.1,.8,bank),fm*.9));
@@ -2177,8 +2182,8 @@ function buildSites(){
       {const H=hangOf(s),hg=new THREE.Group(),hh=heightAt(H.x,H.z);hg.position.set(H.x,h+.3,H.z);hg.rotation.y=Math.atan2(r.ux,r.uz);
         const tx=(rx,ry)=>{const c=document.createElement('canvas');c.width=64;c.height=8;const q=c.getContext('2d');for(let i=0;i<64;i++){const v=212+Math.round(Math.sin(i/64*Math.PI*16)*30);q.fillStyle=`rgb(${v},${v+6},${v+10})`;q.fillRect(i,0,1,8)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(rx,ry);return t};     // fine ribs of corrugated steel
         const MW=new THREE.MeshStandardMaterial({map:tx(3,1),color:'#e3e8ea',roughness:.6,metalness:.12,side:THREE.DoubleSide}),MR=new THREE.MeshStandardMaterial({map:tx(1,6),color:'#d5dbde',roughness:.55,metalness:.15,side:THREE.DoubleSide}),MD=new THREE.MeshStandardMaterial({map:tx(2,1),color:'#a9b3b8',roughness:.65,metalness:.12}),CON=new THREE.MeshStandardMaterial({color:'#b7b3a8',roughness:.95});
-        const W=8.5,LH=6.6,WH=3.3,RY=.3;
-        add(hg,new THREE.BoxGeometry(2*W+1.2,2.2,2*LH+3),CON,0,-1,.6);     // concrete apron under it
+        const W=8.5,LH=7.2,WH=3.3,RY=.3;
+        add(hg,new THREE.BoxGeometry(2*W+1.2,2.2,2*LH+5),CON,0,-1,-.4);     // concrete apron under it
         for(const sx of[-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(.25,WH,2*LH),MW);w.position.set(sx*W,WH/2,0);w.castShadow=w.receiveShadow=true;hg.add(w);add(hg,new THREE.BoxGeometry(.32,.5,2*LH+.2),teamM[s],sx*(W+.03),WH-.6,0)}
         {const b=new THREE.Mesh(new THREE.BoxGeometry(2*W,WH,.25),MW);b.position.set(0,WH/2,-LH);b.castShadow=true;hg.add(b)}
         {const rf=new THREE.Mesh(new THREE.CylinderGeometry(W+.25,W+.25,2*LH+.6,24,1,true,-Math.PI/2,Math.PI).rotateX(-Math.PI/2),MR);rf.scale.set(1,RY,1);rf.position.set(0,WH,0);rf.castShadow=true;hg.add(rf);
@@ -2199,19 +2204,6 @@ const FLAGM=[];function flagM(s){return FLAGM[s]||(FLAGM[s]=clothMat(new THREE.M
 function clothMat(m){m.onBeforeCompile=sh=>{sh.uniforms.litC=waterU.litC;sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 litC;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*litC*.42;')};m.customProgramCacheKey=()=>'cloth';return m}
 // the muster flags ripple in the wind, the free end most; only those near enough to see are moved
 let CLOTH=[];
-// every standing tower flies its side's flag from a short pole at the edge of its top, and the flag streams in the wind like the others
-let TFL=null;
-function towerFlags(){if(!KKT)return;if(!TFL){const cl=new THREE.PlaneGeometry(1.7,1.05,10,4);cl.translate(.85,-.52,0);const cm=clothMat(new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.8,side:THREE.DoubleSide}));
-    const C=new THREE.InstancedMesh(cl,cm,96),Pm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.06,3.2,6).translate(0,1.6,0),new THREE.MeshStandardMaterial({color:'#5b4630',roughness:.7}),96),F=new THREE.InstancedMesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshStandardMaterial({color:'#d8b23a',roughness:.35,metalness:.6}),96);
-    for(const m of[C,Pm,F]){m.frustumCulled=false;m.count=0;m.castShadow=true;scene.add(m)}TFL={C,Pm,F,cl}}
-  const t=now()/1000,w=windG(t),sp=2.5+5*w,am=.1+.24*w,p=TFL.cl.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),k=x/1.7;p.setZ(i,(Math.sin(t*sp-x*3)*am+Math.sin(t*sp*1.7-x*5+1.3)*am*.3)*k-(1-w)*.22*k*k)}p.needsUpdate=true;TFL.cl.computeVertexNormals();
-  let n=0;const R=KKT.boundingBox.max.x*.78;
-  for(const D of P){if(!D.on||D.dead)continue;for(const T of D.towers){if(n>=96)break;if(T.type==='duvar'||!T.mesh||(T.mesh.sy??1)<1)continue;const lvl=T.lvl||1,top=KKT.boundingBox.max.y*(T.type==='hava'||T.type==='roket'?.5:1)*(.82+lvl*.18),gy=heightAt(T.x,T.z),a=2.35+(T.id%5)*.07;
-      const x=T.x+Math.cos(a)*R+(T.shake>0?(Math.random()-.5)*T.shake*.6:0),z=T.z+Math.sin(a)*R,y=gy+top-.1;
-      mt.compose(vp.set(x,y,z),qr.identity(),vs.set(1,1,1));TFL.Pm.setMatrixAt(n,mt);mt.compose(vp.set(x,y+3.25,z),qr.identity(),vs.set(1,1,1));TFL.F.setMatrixAt(n,mt);
-      mt.compose(vp.set(x,y+3.15,z),qr.setFromAxisAngle(UP,.4+Math.sin(t*.7+T.id)*.12),vs.set(1,1,1));TFL.C.setMatrixAt(n,mt);TFL.C.setColorAt(n,tc[D.seat]);n++}}
-  for(const m of[TFL.C,TFL.Pm,TFL.F]){m.count=n;m.instanceMatrix.needsUpdate=true}if(TFL.C.instanceColor)TFL.C.instanceColor.needsUpdate=true}
 function waveFlags(){const t=now()/1000;
   for(const C of CLOTH){const U=CSU[C.s];C.m.visible=!(U&&U.uSeg.value[C.seg]>.5)&&!(P[C.s]&&P[C.s].dead);if(!C.m.visible||camera.position.distanceToSquared(vp.set(C.x,0,C.z))>170*170)continue;const m=C.m,p=m.geometry.attributes.position;const w=windG(t+C.x*.01),sp=2.5+5*w,am=.05+.18*w;for(let i=0;i<p.count;i++){const x=p.getX(i),k=x/C.L;p.setZ(i,(Math.sin(t*sp-x*3+m.userData.ph)*am+Math.sin(t*sp*1.7-x*5+m.userData.ph*2)*am*.3)*k-(1-w)*.25*k*k);p.setY(i,p.getY(i))}p.needsUpdate=true;m.geometry.computeVertexNormals()}for(const O of P){const SG=SITES[O.seat]&&SITES[O.seat].rallyG;if(!SG||!SG.userData.cloth)continue;const R=RALLY[O.seat];if(!R||camera.position.distanceToSquared(vp.set(R.x,0,R.z))>170*170)continue;
   for(const m of SG.userData.cloth){const p=m.geometry.attributes.position;const w=windG(t+(R.x||0)*.01),sp=2.3+5*w,am=.06+.2*w;for(let i=0;i<p.count;i++){const x=p.getX(i),k=x/1.9;p.setZ(i,(Math.sin(t*sp-x*2.6+m.userData.ph)*am+Math.sin(t*sp*1.6-x*4+m.userData.ph*2)*am*.3)*k-(1-w)*.3*k*k)}p.needsUpdate=true;m.geometry.computeVertexNormals()}}}
@@ -2240,7 +2232,7 @@ function updateSites(dt){
     const st=D.dead?0:(D.rwState||0);
     if(S.hang){S.hang.visible=st===2||!!D.dead&&(D.rwState||0)===2;if(S.hang.visible){const H=hangOf(s);let want=0;     // the doors slide open for a plane coming or going, and while one is about to be rolled out
         for(const E of P){if(!E.on)continue;for(const o of(local(E)?E.units:E.remote.values())){if(o.type!=='ucak'||o.from!==s||o.fl&2)continue;const d=Math.hypot(o.x-H.x,o.z-H.z),mv=local(E)?o.ph!=='park':!(o.fl&4);if(d<34&&mv)want=1}}
-        if(local(D)&&D.hg&&D.hg.t<2.5)want=1;S.hOpen=lerp(S.hOpen,want,Math.min(1,dt*1.6));const W=8.5;S.hDoor[0].position.x=-W/2-S.hOpen*(W+.2);S.hDoor[1].position.x=W/2+S.hOpen*(W+.2);
+        if(local(D)&&D.hg&&D.hg.t<2.5)want=1;S.hOpen=clamp(S.hOpen+clamp(want-S.hOpen,-dt*.7,dt*.95),0,1);const W=8.5;S.hDoor[0].position.x=-W/2-S.hOpen*(W+.2);S.hDoor[1].position.x=W/2+S.hOpen*(W+.2);
         if(local(D)&&D.hg&&Math.random()<dt*3){const p=S.hang.localToWorld(tv.set(2.6,7,-2));puff(p.x,p.y,p.z,.5,1.2,.75,.2,.4);if(Math.random()<.3)sparks(H.x+(Math.random()-.5)*6,H.z+(Math.random()-.5)*6)}}}     // smoke from the roof while the bomber is put together inside
     if(S.rRes){S.rRes.visible=st===0&&!D.dead;S.rDirt.visible=st===1;S.rAsph.visible=st===2;const nc=st===2?Math.round((1-rwHpOf(D)/RW_HP)*12):0;S.cr.forEach((m,i)=>m.visible=i<nc)}
     const y=local(D)?(D.yard?{type:D.yard.type,f:1-D.yard.t/D.yard.T}:null):D.yardV;
@@ -2454,7 +2446,7 @@ function mkTpl(type,lvl){const t={type,lvl,owner:-1};const g=new THREE.Group(),h
   if(KKT&&HEAD[type]){g.traverse(o=>{if(o.geometry)o.geometry.dispose()});const sy=(type==='hava'||type==='roket'?.5:1)*(.82+lvl*.18),base=new THREE.Group(),m=new THREE.Mesh(KKT,KKM);m.scale.set(1,sy,1);base.add(m);
     hg.updateMatrixWorld(true);{const b0=new THREE.Box3().setFromObject(hg),w=Math.max(b0.max.x-b0.min.x,b0.max.z-b0.min.z),f=Math.min(1,3.6/w);hg.scale.setScalar(f);hg.updateMatrixWorld(true);t.top*=1}     // the head fits on the tower top
     const bb=new THREE.Box3().setFromObject(hg),dy=KKT.boundingBox.max.y*sy-(type==='ok'?bb.min.y+.1:bb.min.y)-(type==='ok'?.35:.15);hg.position.y+=dy;t.top+=dy;
-    const kg=KKT.clone();{const tm=kg.attributes.aTeam,ps=kg.attributes.position;for(let i=0;i<tm.count;i++)if(tm.getX(i)>.5)ps.setXYZ(i,0,.01,0);ps.needsUpdate=true}     // the stiff painted banners go: every tower flies a real cloth flag on a pole instead (towerFlags)     // the marksman tower carries no hanging banners: sandbag barricades stand at its foot instead
+    const kg=KKT.clone();{const tm=kg.attributes.aTeam,ps=kg.attributes.position;for(let i=0;i<tm.count;i++)if(tm.getX(i)>.5)ps.setXYZ(i,0,.01,0);ps.needsUpdate=true}     // the stiff painted banners go: the towers carry no flags     // the marksman tower carries no hanging banners: sandbag barricades stand at its foot instead
     kg.setAttribute('aCut',new THREE.InstancedBufferAttribute(new Float32Array(TCAP).fill(1e4),1));const ims=[new THREE.InstancedMesh(kg,KKM,TCAP)];ims[0].frustumCulled=false;ims[0].castShadow=ims[0].receiveShadow=true;ims[0].count=0;ims[0].visible=false;ims[0].setColorAt(0,tc[0]);ims[0].userData.sy=sy;scene.add(ims[0]);
     {const dg=towerDeco(type,lvl,TEAM_W,KKT.boundingBox,sy);if(dg)ims.push(...bakeIms(dg))}
     const hims=bakeIms(hg);if(type==='ok'){for(const m of hims){scene.remove(m);m.geometry.dispose()}return{top:t.top,ims,hims:[]}}return{top:t.top,ims,hims}}
@@ -3454,7 +3446,7 @@ function midVis(){const g=new THREE.Group(),N=192,r0=MID.r-1.6,r1=MID.r,pos=new 
 function drawMid(dt){if(!midOn()){if(MIDV)MIDV.g.visible=false;return}if(!MIDV)MIDV=midVis();MIDV.g.visible=true;
   const t=now()/1000,col=midOwn>=0?TEAM[midOwn]:midOwn===-2?'#ff5a3a':'#ffd84a';MIDV.mat.color.lerp(vc.set(col),Math.min(1,dt*4));MIDV.mat.opacity=.78+.17*Math.sin(t*(midOwn===-2?9:2.2));
   if(MIDV.flag){MIDV.flag.material.color.lerp(vc.set(midOwn>=0?TEAM[midOwn]:'#efe3c2'),Math.min(1,dt*3));const p=MIDV.flag.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);{const w=windG(t),sp=2+4.5*w;p.setZ(i,((Math.sin(t*sp-x*1.7)*.32+Math.sin(t*sp*1.75-x*3)*.08)*(.35+.65*w)-(1-w)*.5*x/3.4)*x/3.4)}}p.needsUpdate=true;MIDV.flag.geometry.computeVertexNormals()}}
-function drawFx(dt){bombsFlush();drawMid(dt);poleUp();waveFlags();towerFlags();
+function drawFx(dt){bombsFlush();drawMid(dt);poleUp();waveFlags();
   drawShells(dt);updateSites(dt);
   drawParts(dt);
   for(const s of SHOCK){if(s.t>=1)continue;s.t+=dt/.55;s.m.scale.setScalar(.5+s.t*s.r);s.m.material.opacity=.7*(1-s.t);if(s.t>=1)s.m.visible=false}
@@ -3556,21 +3548,8 @@ function buildVillages(){if(!VILL.length)return;let sd=4242;const R=()=>(sd=(sd*
   // clouds: soft white heaps of the smoke sprite, high up, drifting with the wind
   CLOUDS=spritePool(smokeTex(),small?60:110,false);CLOUDS.c=[];for(let i=0;i<(small?10:18);i++){const n=5+Math.floor(R()*3),cx=(R()-.5)*1700,cz=(R()-.5)*1700,cy=150+R()*40,sz=26+R()*22;for(let k=0;k<n&&CLOUDS.c.length<CLOUDS.cap;k++)CLOUDS.c.push({ox:cx+(R()-.5)*sz*1.8,oz:cz+(R()-.5)*sz*.9,y:cy+(R()-.5)*8,s:sz*(.7+R()*.6),r:R()*6.28})}
 }
-// fishing boats out on the open water beyond the battle: a hull, a mast and a patched sail, each drifting round its own patch of sea and rocking on the swell
-let BOATS=null;
-function buildBoats(){if(KARA)return;const spots=[];for(let i=0;i<28&&spots.length<9;i++){const a=i/28*6.283+.17;for(let r=196;r<360;r+=6){const x=Math.cos(a)*r,z=Math.sin(a)*r;if(shoreOf(x,z)<-9&&Math.max(Math.abs(x),Math.abs(z))>(DUEL?150:196)&&spots.every(q=>Math.hypot(q.x-x,q.z-z)>60)){spots.push({x,z,a:Math.random()*6.28,r:6+Math.random()*8,sp:(Math.random()<.5?-1:1)*(.03+Math.random()*.03),ph:Math.random()*6});break}}}
-  if(!spots.length)return;const n=spots.length;
-  const hull=new THREE.CylinderGeometry(.01,1,1,4,1).rotateY(Math.PI/4).scale(1.4,1,3.4).rotateZ(Math.PI).translate(0,.45,0);hull.computeVertexNormals();
-  const H=new THREE.InstancedMesh(hull,new THREE.MeshStandardMaterial({color:'#7a4e2c',roughness:.8,flatShading:true}),n),M=new THREE.InstancedMesh(new THREE.CylinderGeometry(.06,.08,4.6,5).translate(0,3,0),new THREE.MeshStandardMaterial({color:'#4a3524',roughness:.8}),n);
-  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute([0,1,.1, 0,5.2,.1, 0,1.1,2.4],3));sg.computeVertexNormals();
-  const S=new THREE.InstancedMesh(sg,new THREE.MeshStandardMaterial({color:'#f2ead6',roughness:.9,side:THREE.DoubleSide}),n);
-  const cs=['#f2ead6','#e9c9a0','#d9e2ea','#f0d9d0'];spots.forEach((q,i)=>S.setColorAt(i,new THREE.Color(cs[i%cs.length])));
-  for(const m of[H,M,S]){m.castShadow=true;m.frustumCulled=false;scene.add(m)}BOATS={spots,H,M,S}}
-function drawBoats(dt,T){if(!BOATS)return;const{spots,H,M,S}=BOATS;spots.forEach((q,i)=>{q.a+=q.sp*dt;const x=q.x+Math.cos(q.a)*q.r,z=q.z+Math.sin(q.a)*q.r,yaw=q.a+(q.sp>0?Math.PI:0),y=Math.sin(T*1.3+q.ph)*.18-.05;
-    tv.set(Math.sin(T*1.1+q.ph)*.09,yaw,Math.sin(T*.9+q.ph*1.7)*.06);qt.setFromEuler(new THREE.Euler(tv.z,tv.y,tv.x,'YXZ'));vp.set(x,y,z);vs.set(1.6,1.6,1.6);mx.compose(vp,qt,vs);H.setMatrixAt(i,mx);M.setMatrixAt(i,mx);S.setMatrixAt(i,mx)});
-  for(const m of[H,M,S])m.instanceMatrix.needsUpdate=true}
 function drawWorld(dt){const T=now()/1000;
-  for(const h of WMILLS)h.rotation.z-=dt*.85;drawBoats(dt,T);
+  for(const h of WMILLS)h.rotation.z-=dt*.85;
   if(SHEEPM){const M=SHEEPM;SHEEP.forEach((q,i)=>{q.w-=dt;if(q.w<=0){if(Math.hypot(q.tx-q.x,q.tz-q.z)<.3){q.tx=q.hx+(Math.random()-.5)*14;q.tz=q.hz+(Math.random()-.5)*10;q.w=3+Math.random()*7}else q.w=0}
       const d=Math.hypot(q.tx-q.x,q.tz-q.z);let walk=0;if(q.w<=0&&d>.3){const k=Math.min(d,dt*.9);q.x+=(q.tx-q.x)/d*k;q.z+=(q.tz-q.z)/d*k;q.a=angLerp(q.a,Math.atan2(q.tx-q.x,q.tz-q.z),Math.min(1,dt*3));walk=1}
       const graze=!walk&&Math.sin(T*.7+i)>.2;vp.set(q.x,landH(q.x,q.z)-.05+(walk?Math.abs(Math.sin(T*7+i))*.06:0),q.z);qt.setFromAxisAngle(UP,q.a);if(graze){qr.setFromAxisAngle(XA,.28);qt.multiply(qr)}mx.compose(vp,qt,vs.setScalar(q.s));for(const m of M)m.setMatrixAt(i,mx)});vs.set(1,1,1);for(const m of M){m.count=SHEEP.length;m.instanceMatrix.needsUpdate=true}}
@@ -3825,7 +3804,7 @@ let drvHint=false;
 function syncDrive(){if(!drvUI)return;const c=driveCand();drvUI.go.hidden=!c;if(c){drvUI.go.textContent=TL('🎮 Yakın bakış','🎮 Close-up');if(!drvHint){drvHint=true;setTimeout(()=>{if(!DRV&&driveCand())tip(TL('Yeni: 🎮 Yakın bakış ile bu birliği kendin sürüp ateş edebilirsin','New: with 🎮 Close-up you can drive this unit and fire it yourself'))},900)}}}
 function enterDrive(){const c=driveCand();if(!c)return;if(c.far){DRVwant={id:c.id,t:now()};say('cmd',{to:c.D.seat,by:ME.seat,ids:[c.id],p:null,take:1});tip(TL('Birliğin geri çağrılıyor, yakın bakış birazdan açılacak…','Calling your unit back to this screen, the close-up opens in a moment…'));return}const{u,D}=c;
   const go=u.s<u.end-1&&u.path&&u.path.pts.length?u.path.pts[u.path.pts.length-1]:null;DRV0={id:u.id,dest:go?{x:go.x,z:go.z}:null,march:!!u.march,lock:u.lock};
-  if(u.type==='ucak'){const gnd=u.ph==='park'||u.ph==='taxi'||u.ph==='turn'||u.ph==='roll';u.ph='drv';u.toT=gnd?0:9;u.spd=gnd?0:DRIVE.ucak.sp;if(gnd){u.alt=heightAt(u.x,u.z)+1.3;const r=RWY[u.from];if(r)u.hd=Math.atan2(r.b.x-r.a.x,r.b.z-r.a.z)}if(u.ammo==null)u.ammo=PLANE_AMMO;u.bank=0}
+  if(u.type==='ucak'){const gnd=u.ph==='park'||u.ph==='taxi'||u.ph==='turn'||u.ph==='roll';u.ph='drv';u.gate=0;u.toT=gnd?0:9;u.spd=gnd?0:DRIVE.ucak.sp;if(gnd){u.alt=heightAt(u.x,u.z)+1.3;const r=RWY[u.from];if(r)u.hd=Math.atan2(r.b.x-r.a.x,r.b.z-r.a.z)}if(u.ammo==null)u.ammo=PLANE_AMMO;u.bank=0}
   else standHere(u);if(u.type==='balon'&&u.ammo==null)u.ammo=BAL_AMMO;u.drive=true;if(u.type==='ucak')u.hd2=u.hd;u.foe=null;u.lock=null;u.march=false;u.goRally=false;u.tgt=null;u.foeS=null;u.atk=false;u.hd2=u.dir||0;u.vgx=u.x;u.vgz=u.z;
   DRV={u,D,type:u.type,yaw0:view.tyaw,yaw:(u.dir||0)+Math.PI,pitch:u.type==='balon'?.7:u.type==='drone'?.12:.3,jx:0,jy:0,cd:0,T:null,cam:null};
   SEL=[];syncCmd();setBuild(null);setAim(null);pick(null);document.body.classList.add('drv');document.body.classList.toggle('dronedrv',u.type==='drone'||u.type==='balon');drvUI.box.hidden=false;
@@ -3857,7 +3836,7 @@ function obstacles(){if(OBST&&now()-obstT<1200)return OBST;obstT=now();const o=[
   for(const D of P){if(!D.on)continue;for(const t of D.towers)o.push({x:t.x,z:t.z,r:t.type==='duvar'?WALL*.62:t.type==='ok'?2.3:2.6,h:t.type==='duvar'?2.5:(t.top||6)+3});
     const c=castlePos(D.seat);o.push({x:c.x,z:c.z,r:0,cs:D.seat});{const a=CANG[D.seat];for(const[lx,lz]of[[CH,CH],[-CH,CH],[CH,-CH],[-CH,-CH]])o.push({x:c.x+lx*Math.cos(a)-lz*Math.sin(a),z:c.z+lx*Math.sin(a)+lz*Math.cos(a),r:2.35,h:9,ct:1})}     // the round corner towers stand out past the walls
     const R=RALLY[D.seat],SG=SITES[D.seat]&&SITES[D.seat].rallyG;if(R)for(let i=0;i<5;i++){const fg=SG&&SG.userData.poles&&SG.userData.poles[i];if(fg&&fg.userData.down)continue;const a=i/5*6.283+.4;o.push({x:R.x+Math.cos(a)*13,z:R.z+Math.sin(a)*13,r:.3,h:4.2,pole:fg})}
-    {const H=hangOf(D.seat);if(H&&D.rwState===2)o.push({x:H.x,z:H.z,r:11,rect:[8.8,6.9,Math.atan2(H.ux,H.uz)],h:5.9})}     // the hangar
+    {const H=hangOf(D.seat);if(H&&D.rwState===2)o.push({x:H.x,z:H.z,r:11,rect:[8.8,7.5,Math.atan2(H.ux,H.uz)],h:5.9})}     // the hangar
     const S=SITES[D.seat],d=DOCK[D.seat];if(S&&S.dk&&S.dk.visible&&d){const ca=Math.cos(d.ang),sa=Math.sin(d.ang),w=(lx,lz,r,sea)=>o.push({x:d.land.x+lx*ca+lz*sa,z:d.land.z-lx*sa+lz*ca,r,sea});
       o.push({x:d.land.x+8*ca-3.5*sa,z:d.land.z-8*sa-3.5*ca,r:4.8,rect:[3.55,3.05,d.ang],h:6.2});     // the shed, exactly its walls
       for(const x of[-10.4,-3.6])for(const z of[-1,11])w(x,z,.45);for(const x of[-9.7,-4.3])for(const z of[-1,3,7,11])w(x,z,.55,true);
@@ -3903,7 +3882,7 @@ function planeBomb(u,last){if(!(u.ammo>0))return;u.ammo--;const h=Math.max(1,u.a
   const D=DRV&&DRV.u===u?DRV.D:P[u.from];shell(D,u.x,y0,u.z,x,z,ft,0,'bomb',(X,Z)=>{shotLand(u.from,'ucak',X,Z,true);crater(X,Z,3.8)},y1);if(last&&!(u.ammo>0)&&u.from===ME.seat)tip(TL('Bombalar bitti: kuşbakışına dön, uçak hangarına döner ve yeniden dolar','Out of bombs: go back to the map view, the plane flies home to its hangar and reloads'))}
 // a plane under your hands hits what is in its way: the ground, trees, towers, castles, buildings, another plane
 function planeHit(u){const y=u.alt;if(y<Math.max(heightAt(u.x,u.z),WL-.6)+.7)return true;if(droneCrash(null,{x:u.x,z:u.z,alt:y-.4,from:u.from}))return true;
-  for(let s=0;s<4;s++){const H=hangOf(s);if(!H||!P[s].on||P[s].rwState!==2)continue;const dx=u.x-H.x,dz=u.z-H.z,al=dx*H.ux+dz*H.uz,ac=-dx*H.uz+dz*H.ux;if(Math.abs(al)<7.6&&Math.abs(ac)<9&&y<heightAt(H.x,H.z)+6.2)return true}
+  for(let s=0;s<4;s++){const H=hangOf(s);if(!H||!P[s].on||P[s].rwState!==2)continue;const dx=u.x-H.x,dz=u.z-H.z,al=dx*H.ux+dz*H.uz,ac=-dx*H.uz+dz*H.ux;if(Math.abs(al)<8&&Math.abs(ac)<9&&y<heightAt(H.x,H.z)+6.2)return true}
   for(const E of P){if(!E.on)continue;for(const o of(local(E)?E.units:E.remote.values())){if(o===u||o.type!=='ucak'&&o.type!=='balon'&&o.type!=='drone')continue;const oy=o.type==='ucak'?(local(E)?o.alt:o.y):o.type==='balon'?(local(E)?(o.balt??20):(o.y??20))+4:(local(E)?o.alt:o.y)??DRONE_ALT;if(oy==null)continue;if(Math.hypot(o.x-u.x,o.z-u.z)<(o.type==='balon'?4.5:o.type==='ucak'?6:2.2)&&Math.abs(oy-y)<(o.type==='balon'?5:2.5))return true}}
   return false}
 function planeCrash(D,u){const y=u.alt;explode(u.x,u.z,2.6);boom(u.x,y,u.z,7,'#ff7a2a');boom(u.x,y+1,u.z,4,'#ffe08a');burst(u.x,y,u.z,28,['#343c2a','#ffb347','#3a3a3a','#6f786b'],18,1.8,.4,y);fxAt(D,u.x,u.z,'bomba');
@@ -3912,6 +3891,7 @@ function planeCrash(D,u){const y=u.alt;explode(u.x,u.z,2.6);boom(u.x,y,u.z,7,'#f
 function planeDrive(D,u,dt){const C=DRIVE.ucak,me=DRV&&DRV.u===u;let jx=me?DRV.jx:0,jy=me?DRV.jy:0;
   if(me){if(keys.has('a')||keys.has('arrowleft'))jx=-1;else if(keys.has('d')||keys.has('arrowright'))jx=1;if(keys.has('w')||keys.has('arrowup'))jy=-1;else if(keys.has('s')||keys.has('arrowdown'))jy=1;DRV.cd=Math.max(0,DRV.cd-dt);if(keys.has(' ')&&DRV.cd<=0)driveFire();driveThreat(D,u,dt)}
   const gy=Math.max(heightAt(u.x,u.z),0);u.moving=true;u.atk=false;u.foe=null;u.lock=null;u.tgt=null;
+  if(u.toT<3&&u.toT<=0&&(u.gate=(u.gate||0)+dt)<1.35){u.spd=0;u.vgx=u.x;u.vgz=u.z;return}     // the doors open first
   if(u.toT<3){u.toT+=dt;u.spd=Math.min(C.sp,(u.spd||0)+dt*15);u.alt=gy+1.3+Math.max(0,u.toT-1.3)**1.5*6;if(u.toT>1.6)u.hd2-=jx*C.turn*.4*dt;if(u.toT>=3)fxAt(D,u.x,u.z,'roket')}     // the take-off roll down the runway, then up
   else{u.hd2-=jx*C.turn*dt;u.alt+=-jy*17*dt;u.spd=lerp(u.spd||C.sp,C.sp*(jy>.3?1.18:1),Math.min(1,dt))}
   // the edge of the map turns the plane back in by itself
@@ -4454,7 +4434,7 @@ function pick(t){picked=t;if(t){castleSel=false;$('csel').hidden=true}if(!t){rin
 // ---------- settings ----------
 // time of day: bright day, a warm low evening sun, or night under the moon with torches and runway lights glowing and every blast lighting up the ground
 const TODS={
-  gun:{dir:[-175,185,125],sun:['#fff1d2',2.85],hemi:['#e4f4ff','#7d6a4c',1.05],fill:['#bcd4ff',.55],top:[.33,.58,.86],hor:[.70,.84,.94],sc:[1,.85,.6],cl:[1,.99,.97],n:0,sky:'#8ccbf0',lit:[1,1,1],sp:[1,.95,.82],ex:1.02,glow:0,wh:[.66,.8,.92],wt:[.26,.48,.76]},
+  gun:{dir:[-175,185,125],sun:['#fff1d2',2.85],hemi:['#e4f4ff','#7d6a4c',1.05],fill:['#bcd4ff',.55],top:[.33,.58,.86],hor:[.70,.84,.94],sc:[1,.85,.6],cl:[1,.99,.97],n:0,sky:'#8ccbf0',lit:[1,1,1],sp:[1,.95,.82],ex:1.02,glow:0,wh:[.5,.72,.9],wt:[.2,.44,.74]},
   aksam:{dir:[-175,52,125],sun:['#ffad6b',2.5],hemi:['#ffd2ad','#4e4134',.78],fill:['#8ea6dc',.42],top:[.24,.33,.6],hor:[1.,.6,.4],sc:[1,.55,.25],cl:[1,.76,.6],n:.15,sky:'#d99a7e',lit:[.9,.74,.7],sp:[1,.62,.3],ex:1.,glow:.6,wh:[.86,.5,.36],wt:[.3,.3,.5]},
   gece:{dir:[120,150,-95],sun:['#9fb8ff',.95],hemi:['#5a76b8','#161820',.62],fill:['#34497a',.3],top:[.015,.03,.085],hor:[.07,.11,.2],sc:[.7,.78,1],cl:[.22,.27,.4],n:1,sky:'#0e1526',lit:[.3,.37,.52],sp:[.75,.85,1],ex:1.18,glow:1,wh:[.05,.08,.15],wt:[.02,.035,.08]}};
 let todMode='gun';try{const g=localStorage.getItem('cephe_tod');if(TODS[g])todMode=g}catch(e){}
@@ -4477,7 +4457,7 @@ function glowBuild(){if(GLOW||!TODS[todMode].glow)return;const pts=[],cols=[],ad
     for(const[lx,lz]of[[CH,CH],[-CH,CH],[CH,-CH],[-CH,-CH]]){const q=w(lx*1.12,lz*1.12);add2(q.x,h0+10.6,q.z,'#ffb04a')}
     for(const g of gates(s))add2(g.x,heightAt(g.x,g.z)+4.2,g.z,'#ffc266');const k=w(0,0);add2(k.x,h0+KH+1.2,k.z,'#ffd38a');
     const r=RWY[s];if(r){const ux=(r.b.x-r.a.x)/r.len,uz=(r.b.z-r.a.z)/r.len,hh=(RWF.find(q=>q.c===r.c)||{h:baseHeight(r.c.x,r.c.z)}).h;for(let d=18;d<=r.len;d+=12)for(const sd of[-1,1])add2(r.a.x+ux*d-uz*sd*6.6,hh+.7,r.a.z+uz*d+ux*sd*6.6,d>r.len-14?'#ff5a4a':'#fff2c0');
-      const H=hangOf(s);add2(H.x+ux*7.3,hh+4.3,H.z+uz*7.3,'#ffe7b0')}}
+      const H=hangOf(s);add2(H.x+ux*7.9,hh+4.3,H.z+uz*7.9,'#ffe7b0')}}
   for(const h of HOUSES){const sn=Math.sin(h.yaw),cn=Math.cos(h.yaw);add2(h.x+sn*2.85*h.sc,h.y+1.5*h.sc,h.z+cn*2.85*h.sc,'#ffcf7a')}     // lit cottage windows far out in the country
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d'),gr=q.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.18,'rgba(255,255,255,.85)');gr.addColorStop(.45,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(0,0,64,64);
@@ -5004,7 +4984,7 @@ function frameBody(t){
 }
 let fno=0,lockTipT=0;
 buildGround();buildOuter();if(!KARA){buildWater();buildBridges()}
-if(KARA){let sd=(A.seed>>>0)||12345;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;let n=0;for(let t=0;t<600&&n<46;t++){const x=(R()*2-1)*(L-30),z=(R()*2-1)*(L-30);if(roadDist(x,z)<9||P.some((D,s)=>Math.hypot(x-castlePos(s).x,z-castlePos(s).z)<52)||RWY.some(r=>r&&Math.hypot(x-r.c.x,z-r.c.z)<40)||RALLY.some(r=>Math.hypot(x-r.x,z-r.z)<20))continue;try{crater(x,z,2.2+R()*3.4,true)}catch(e){}if(n<8)KFIRE.push({x,z});n++}}buildForest();buildVillages();try{buildBoats()}catch(e){oops(e)}buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
+if(KARA){let sd=(A.seed>>>0)||12345;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;let n=0;for(let t=0;t<600&&n<46;t++){const x=(R()*2-1)*(L-30),z=(R()*2-1)*(L-30);if(roadDist(x,z)<9||P.some((D,s)=>Math.hypot(x-castlePos(s).x,z-castlePos(s).z)<52)||RWY.some(r=>r&&Math.hypot(x-r.c.x,z-r.c.z)<40)||RALLY.some(r=>Math.hypot(x-r.x,z-r.z)<20))continue;try{crater(x,z,2.2+R()*3.4,true)}catch(e){}if(n<8)KFIRE.push({x,z});n++}}buildForest();buildVillages();buildDetail();buildTufts();buildUnits();loadChars();loadKK();buildSites();P.forEach(D=>{if(D.on)buildCastle(D.seat)});if(TUT)for(const D of P)if(D!==ME)D.msState=2;
 size();mkHud();mkDrive();try{setTod(todMode)}catch(e){oops(e)}connect();applyCam(1);if(window.__AC)try{SES.init()}catch(e){}if(TUT)mkTut();if(A.rejoin)restoreMatch(A.rejoin);else if(KARA)for(const D of P){if(!D.on||!local(D)||!RWY[D.seat])continue;D.rwState=2;D.rwHp=RW_HP;clearRunway(D.seat);parkPlane(D);try{muster(D,'koc')}catch(e){}markBuilt(D)}
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;if(!GFX[gfxMode].sh)sun.castShadow=false;
 // draw every kind of object once, out of sight, so no shader is ever built in the middle of a fight
@@ -5020,4 +5000,4 @@ await (async function warmUp(){
   for(const T of TPL.values())T.dirty=T.mem=true;
 })();
 requestAnimationFrame(frame);
-window.__O={get BOATS(){return BOATS},setTod,hangOf,skyRoute,losOK,planeAway,get sendUnit(){return sendUnit},RWY,pickFoe,bridgeSpot,THREE,CANG,LAUNCH,LOGS,obstacles,CH,CWALL,K_IN,setOKP:v=>{OKP=v},YARDM,launchFx,get KARCH(){return KARCH},get CARCH(){return CARCH},scene,makeTowerModel,dropModel,towerTpl,TPL,get CHR(){return CHR},polyPath,get midOwn(){return midOwn},MID,BDEB,parkPlane,rAt,get KARA(){return typeof KARA!=='undefined'&&KARA},muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,DRIVE,tutGo,tidyRoute,get TS(){return TS},syncCmd,seaOnScreen,worldAt};
+window.__O={setTod,hangOf,skyRoute,losOK,planeAway,get sendUnit(){return sendUnit},RWY,pickFoe,bridgeSpot,THREE,CANG,LAUNCH,LOGS,obstacles,CH,CWALL,K_IN,setOKP:v=>{OKP=v},YARDM,launchFx,get KARCH(){return KARCH},get CARCH(){return CARCH},scene,makeTowerModel,dropModel,towerTpl,TPL,get CHR(){return CHR},polyPath,get midOwn(){return midOwn},MID,BDEB,parkPlane,rAt,get KARA(){return typeof KARA!=='undefined'&&KARA},muster,spawn,castlePos,makeIcons,PARTS,VILL,get RALLY(){return RALLY},get R(){return renderer},get rinfo(){const i=renderer.info;return{c:i.render.calls,t:i.render.triangles,g:i.memory.geometries,x:i.memory.textures,o:scene.children.length}},bridgeSpot,bridgeSpot0,heightAt,get tutSpot(){return tutSpot},get tutHint(){return tutHint},unitById,laneZ,setGfx,canBuild,get tutI(){return tutI},TS,tutGo,lockOrder,spawn,muster,BLD,TOWERS,KEEP,popOf,trainBuy,TQ,RALLY,atRally,orderRally,LAUNCH,DBR,breakDuelBridge,fixDuelBridge,landRoute,laneAsk,onChat,chatSend,FTILES,forestLOD,openRally,drawRally,report,applyCmd,order,myUnits,seaRoute,fleet,buildYard,landNear,tap,endBox,unitAtScreen,get SEL(){return SEL},set SEL(v){SEL=v},DOCK2:0,RWY,DOCK,PROPS,SHELLS,buildRunway,bridges,addBridge,breakBridge,breakFountain,get fountainDown(){return fountainDown},setAlly,allied,nav,navRoute,shoreOf,explode,fireAt,setTarget,set route(v){route=v},ALLY,P,sim,sendUnit,addTower,ME,finish,kill:eliminate,crater,sunk,heightAt,unitY,UNITS,camera,get ended(){return ended},get fps(){return fps},view,get DRV(){return DRV},enterDrive,exitDrive,driveFire,shotLand,driveAim,onShot,DRIVE,tutGo,tidyRoute,get TS(){return TS},syncCmd,seaOnScreen,worldAt};
