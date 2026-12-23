@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dört Cephe</title>
 <script type="importmap">{"imports":{"three":"../three.min.js"}}</script>
-<link rel="stylesheet" href="lobby.css?v=20261222d">
+<link rel="stylesheet" href="lobby.css?v=20261223a">
 <style>
 /* Georgia draws numbers at uneven heights (old-style figures): every digit in the game comes from an even, upright font instead */
 @font-face{font-family:'Rakam';src:local('Helvetica Neue'),local('HelveticaNeue'),local('Arial'),local('Roboto'),local('Segoe UI');unicode-range:U+0030-0039,U+002E,U+002C,U+002B,U+002F,U+0025}
@@ -148,7 +148,6 @@ body.aiming #bar,body.aiming #actBox,body.aiming .grp,body.aiming #cmdBar,body.a
     <button id="setNew"></button>
     <button id="setSes" data-en="Sounds">Sesler</button>
     <div class="srow"><span data-en="Picture:">Görüntü:</span><button data-g="yuksek" data-en="High">Yüksek</button><button data-g="dengeli" data-en="Balanced">Dengeli</button><button data-g="pil" data-en="Battery saver">Pil dostu</button></div>
-    <div class="srow"><span data-en="Time:">Saat:</span><button data-tod="gun" data-en="Day">Gündüz</button><button data-tod="aksam" data-en="Evening">Akşam</button><button data-tod="gece" data-en="Night">Gece</button></div>
     <button id="setHelp" data-en="How to play">Nasıl oynanır?</button>
     <button id="setQuit"></button>
     <button id="setX" data-en="Close">Kapat</button></div>
@@ -171,7 +170,7 @@ body.aiming #bar,body.aiming #actBox,body.aiming .grp,body.aiming #cmdBar,body.a
 <button id="eye" title="Ekranı gizle" aria-label="Ekranı gizle" hidden>👁</button>
 <div id="rot"><div id="rotRow"><button id="rotL" title="Haritayı sola döndür" aria-label="Haritayı sola döndür">⟲</button><button id="rotR" title="Haritayı sağa döndür" aria-label="Haritayı sağa döndür">⟳</button></div></div>
 
-<div id="ver" data-en="Version 80">Sürüm 80</div>
+<div id="ver" data-en="Version 81">Sürüm 81</div>
 <div id="lobby"><div class="lbox">
   <h1 data-en="FOUR FRONTS">DÖRT CEPHE</h1>
   <p id="lOnline" hidden></p>
@@ -179,7 +178,8 @@ body.aiming #bar,body.aiming #actBox,body.aiming .grp,body.aiming #cmdBar,body.a
   <button id="lBack2" class="go" hidden></button>
   <div id="lMode">
     <div class="mcard on" id="mcK" role="button" tabindex="0"><b>🏰 <span data-en="Castle War">Kale Savaşı</span></b><small data-en="Guard your castle and send armies down the roads. Play 4-player or one against one.">Kaleni koru, yollardan ordu gönder. 4 kişilik ya da bire bir oyna.</small>
-      <div class="seg"><button id="m4" class="on" data-en="4 players">4 kişilik</button><button id="m2">1v1</button></div></div>
+      <div class="seg"><button id="m4" class="on" data-en="4 players">4 kişilik</button><button id="m2">1v1</button></div>
+      <div class="seg" id="lTod"><button data-t="gun" data-en="☀️ Day">☀️ Gündüz</button><button data-t="aksam" data-en="🌇 Evening">🌇 Akşam</button><button data-t="gece" data-en="🌙 Night">🌙 Gece</button></div></div>
     <button class="mcard" id="m20"><b>🗺️ <span data-en="Big Map">Büyük Harita</span></b><small data-en="20 commanders in an open world: find weapons, ride horses, take castles. The last one standing wins.">20 komutan, açık dünya: silah bul, ata bin, kale al. Son kalan kazanır.</small></button>
   </div>
   <div id="lHome">
@@ -208,6 +208,6 @@ body.aiming #bar,body.aiming #actBox,body.aiming .grp,body.aiming #cmdBar,body.a
 </div></div>
 <div id="arenaEnd" hidden><div class="lbox"><h1 id="aeTitle"></h1><p class="sub" id="aeText"></p><button id="aeAgain" class="go" data-en="New match">Yeni maç</button><button id="aeWatch" data-en="Watch the match">Maçı izle</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="lobby.js?v=20261222d"></script>
+<script src="lobby.js?v=20261223a"></script>
 </body>
 </html>

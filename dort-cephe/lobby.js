@@ -15,6 +15,11 @@ let duel=Q.get('m')==='2',big=Q.get('m')==='big',kara=false;     // the land war
 try{if(!Q.get('m')&&localStorage.getItem('cephe_mod')==='big'){big=true;localStorage.removeItem('cephe_mod')}}catch(e){}
 // the Big Map is set aside for a later game: it opens only from its own link (?m=big); the Dört Cephe menu shows just the castle war
 if(!big&&$('m20'))$('m20').remove();else if(big&&$('mcK'))$('mcK').style.display='none';
+// the time of day is chosen here, before the match, by whoever opens it: everyone in that match plays under the same sky
+const TODN={gun:['☀️ Gündüz','☀️ Day'],aksam:['🌇 Akşam','🌇 Evening'],gece:['🌙 Gece','🌙 Night']};
+let tod='gun';try{const g=localStorage.getItem('cephe_tod');if(TODN[g])tod=g}catch(e){}
+function setTodL(t,keep){if(!TODN[t])return;tod=t;if(!keep)try{localStorage.setItem('cephe_tod',t)}catch(e){}for(const b of document.querySelectorAll('#lTod button'))b.classList.toggle('on',b.dataset.t===t)}
+for(const b of document.querySelectorAll('#lTod button'))b.onclick=e=>{e.stopPropagation();setTodL(b.dataset.t)};setTodL(tod);
 let ch=null,joinedAt=0,timer=null,started=false,code=null,host=false,lookT=0;
 try{$('lName').value=localStorage.getItem('cephe_name')||''}catch(e){}
 // the name stays as the player wrote it: saved as soon as it is typed (and kept in a cookie too, should storage be cleared)
@@ -47,20 +52,20 @@ online();
 function players(){
   if(!ch)return[];
   const out=[];const st=ch.presenceState();
-  for(const k in st){const p=st[k][0];if(p&&typeof p.t==='number')out.push({id:k,name:String(p.name||'Oyuncu').slice(0,12),t:p.t,host:!!p.host,duel:!!p.duel,big:!!p.big,kara:!!p.kara})}
+  for(const k in st){const p=st[k][0];if(p&&typeof p.t==='number')out.push({id:k,name:String(p.name||'Oyuncu').slice(0,12),t:p.t,host:!!p.host,duel:!!p.duel,big:!!p.big,kara:!!p.kara,tod:TODN[p.tod]?p.tod:'gun'})}
   return out.sort((a,b)=>(b.host-a.host)||a.t-b.t||(a.id<b.id?-1:1));
 }
 function draw(){
   const list=players(),box=$('lList');box.textContent='';
   // in a code room the host's mode rules: a friend who typed the code learns it from the host
-  const h=code&&list.find(p=>p.host);if(h&&!host&&(duel!==h.duel||big!==h.big||kara!==h.kara))setMode(h.duel,h.big,h.kara)
+  const h=code&&list.find(p=>p.host);if(h&&!host&&(duel!==h.duel||big!==h.big||kara!==h.kara))setMode(h.duel,h.big,h.kara);if(h&&!host&&h.tod!==tod)setTodL(h.tod,true)
   if(code&&!host&&!h&&Date.now()-lookT>8000){cancel();err(L('Bu kodla açık bir oda bulunamadı. Kodu kontrol et.','No open room with that code. Check the code.'));return}
   if(!list.some(p=>p.id===id))list.push({id,name:nick(),t:joinedAt,host});     // your own seat shows at once, before the server has echoed it back
   const seatsN=big?Math.min(MAXP,Math.max(list.length,1)):MAXP;
   for(let k=0;k<seatsN;k++){const p=list[k],d=document.createElement('div');d.className='slot'+(p?'':' empty')+(p&&p.id===id?' me':'');
     d.textContent=p?(k+1)+'. '+p.name+(p.host?L(' (oda kurucu)',' (host)'):'')+(p.id===id?L(' (sen)',' (you)'):''):(k+1)+'. '+L('bekleniyor…','waiting…');box.append(d)}
   const n=Math.min(list.length,MAXP),mine=list.findIndex(p=>p.id===id);
-  $('lStatus').textContent=code?(mine>=MAXP?L('Oda dolu, kurucu başka oda açabilir.','The room is full.'):`${big?L('Büyük harita odası','Big map room'):kara?L('Kara Savaşı odası','Land War room'):duel?L('1v1 odası','1v1 room'):L('4 kişilik oda','4-player room')} · ${L('Oyuncular','Players')}: ${n}/${MAXP} · ${host?(n>=MAXP||big?L('Herkes geldi: Maçı başlat’a bas.','Everyone is in: press Start.'):L(`${MAXP} kişi olunca Maçı başlat çıkar.`,`Start appears when ${MAXP} are in.`)):L('Oda kurucusunun başlatmasını bekle.','Wait for the host to start.')}`):`${L('Rakip aranıyor…','Looking for opponents…')} ${n}/${MAXP} · ${big?'':L(`${MAXP} kişi olunca maç başlar`,`starts when ${MAXP} are in`)}`;
+  $('lStatus').textContent=code?(mine>=MAXP?L('Oda dolu, kurucu başka oda açabilir.','The room is full.'):`${big?L('Büyük harita odası','Big map room'):kara?L('Kara Savaşı odası','Land War room'):duel?L('1v1 odası','1v1 room'):L('4 kişilik oda','4-player room')} · ${L(...TODN[code?tod:(list[0]&&list[0].tod)||tod])} · ${L('Oyuncular','Players')}: ${n}/${MAXP} · ${host?(n>=MAXP||big?L('Herkes geldi: Maçı başlat’a bas.','Everyone is in: press Start.'):L(`${MAXP} kişi olunca Maçı başlat çıkar.`,`Start appears when ${MAXP} are in.`)):L('Oda kurucusunun başlatmasını bekle.','Wait for the host to start.')}`):`${L('Rakip aranıyor…','Looking for opponents…')} ${n}/${MAXP} · ${big?'':L(`${MAXP} kişi olunca maç başlar`,`starts when ${MAXP} are in`)}`;
   $('lStart').hidden=!(code&&host&&list.length>=(big?2:MAXP));
 }
 function tryAuto(){
@@ -73,7 +78,7 @@ const BOTN=()=>['Alp','Bora','Kaya','Tuna','Arda','Efe','Ayaz','Batu','Oğuz','D
 // the land war is always four sides: empty seats are taken by the computer
 const seats=list=>{const l=list.map(p=>({id:p.id,name:p.name,bot:p.bot}));if(kara){const N=BOTN();for(let i=l.length;i<4;i++)l.push({id:'b'+i,name:N[i],bot:i})}return duel?[l[0],l[1]]:l};
 function go(list){
-  const m={room:Math.random().toString(36).slice(2,12),players:seats(list),duel,big,kara,seed:(Math.random()*4294967295)>>>0,t0:Date.now()+3500};
+  const m={room:Math.random().toString(36).slice(2,12),players:seats(list),duel,big,kara,tod,seed:(Math.random()*4294967295)>>>0,t0:Date.now()+3500};
   ch.send({type:'broadcast',event:'go',payload:m});enter(m);
 }
 async function enter(m){
@@ -83,9 +88,9 @@ async function enter(m){
   started=true;clearInterval(timer);
   try{if(ch){await ch.untrack();sb.removeChannel(ch)}}catch(e){}
   onlineAt(m.tutorial?'egitim':'oyun');
-  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:false,diff:m.diff==null?1:m.diff|0,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null};
+  window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:false,diff:m.diff==null?1:m.diff|0,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null,tod:TODN[m.tod]?m.tod:'gun'};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261222d');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261223a');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){
@@ -93,10 +98,10 @@ function join(name){
   try{localStorage.setItem('cephe_name',nick())}catch(e){}
   $('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;
   joinedAt=Date.now();
-  ch=sb.channel('cephe-'+name+'-s80',{config:{broadcast:{self:false},presence:{key:id}}});
+  ch=sb.channel('cephe-'+name+'-s81',{config:{broadcast:{self:false},presence:{key:id}}});
   ch.on('presence',{event:'sync'},draw).on('broadcast',{event:'go'},({payload})=>enter(payload||{}));
   ch.subscribe(s=>{
-    if(s==='SUBSCRIBED')ch.track({name:nick(),t:joinedAt,host,duel,big,kara});
+    if(s==='SUBSCRIBED')ch.track({name:nick(),t:joinedAt,host,duel,big,kara,tod});
     else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')err(L('Sunucuya bağlanılamadı. İnternetini kontrol edip yeniden dene.',"Couldn't reach the server. Check your connection and try again."));
   });
   timer=setInterval(()=>{draw();tryAuto()},1000);
@@ -128,8 +133,8 @@ function startBots(){
   if(big){enter({room:'mdnbot'+Math.random().toString(36).slice(2,10),big:true,seed:(Math.random()*4294967295)>>>0,t0:Date.now()+2500,players:[{id,name:nick()}]});return}
   const BN=['Alp','Bora','Kaya','Tuna','Arda','Efe','Ayaz','Batu','Oğuz','Doruk','Kuzey','Atlas','Yiğit','Selim','Toprak','Çağan','Mete','Aras','Eren','Ilgaz'].sort(()=>Math.random()-.5).filter(n=>n!==nick());
   if(kara){enter({room:'karabot'+Math.random().toString(36).slice(2,10),kara:true,seed:(Math.random()*4294967295)>>>0,players:[{id,name:nick()},{id:'b1',name:BN[0],bot:1},{id:'b2',name:BN[1],bot:2},{id:'b3',name:BN[2],bot:3}]});return}
-  enter(duel?{room:'bot'+Math.random().toString(36).slice(2,10),duel:true,diff,players:[{id,name:nick()},{id:'b1',name:BN[0],bot:1}]}
-    :{room:'bot'+Math.random().toString(36).slice(2,10),diff,players:[{id,name:nick()},{id:'b1',name:BN[0],bot:1},{id:'b2',name:BN[1],bot:2},{id:'b3',name:BN[2],bot:3}]});
+  enter(duel?{room:'bot'+Math.random().toString(36).slice(2,10),duel:true,diff,tod,players:[{id,name:nick()},{id:'b1',name:BN[0],bot:1}]}
+    :{room:'bot'+Math.random().toString(36).slice(2,10),diff,tod,players:[{id,name:nick()},{id:'b1',name:BN[0],bot:1},{id:'b2',name:BN[1],bot:2},{id:'b3',name:BN[2],bot:3}]});
 }
 $('lInvite').onclick=()=>{err('');$('lHome').hidden=true;$('lMode').hidden=true;$('lFriends').hidden=false;$('lCode').value=''};
 $('lCreate').onclick=()=>{try{localStorage.setItem('cephe_name',nick())}catch(e){}openRoom(newCode(),true)};
