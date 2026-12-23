@@ -65,7 +65,7 @@ function draw(){
   for(let k=0;k<seatsN;k++){const p=list[k],d=document.createElement('div');d.className='slot'+(p?'':' empty')+(p&&p.id===id?' me':'');
     d.textContent=p?(k+1)+'. '+p.name+(p.host?L(' (oda kurucu)',' (host)'):'')+(p.id===id?L(' (sen)',' (you)'):''):(k+1)+'. '+L('bekleniyor…','waiting…');box.append(d)}
   const n=Math.min(list.length,MAXP),mine=list.findIndex(p=>p.id===id);
-  $('lStatus').textContent=code?(mine>=MAXP?L('Oda dolu, kurucu başka oda açabilir.','The room is full.'):`${big?L('Büyük harita odası','Big map room'):kara?L('Kara Savaşı odası','Land War room'):duel?L('1v1 odası','1v1 room'):L('4 kişilik oda','4-player room')} · ${L(...TODN[code?tod:(list[0]&&list[0].tod)||tod])} · ${L('Oyuncular','Players')}: ${n}/${MAXP} · ${host?(n>=MAXP||big?L('Herkes geldi: Maçı başlat’a bas.','Everyone is in: press Start.'):L(`${MAXP} kişi olunca Maçı başlat çıkar.`,`Start appears when ${MAXP} are in.`)):L('Oda kurucusunun başlatmasını bekle.','Wait for the host to start.')}`):`${L('Rakip aranıyor…','Looking for opponents…')} ${n}/${MAXP} · ${big?'':L(`${MAXP} kişi olunca maç başlar`,`starts when ${MAXP} are in`)}`;
+  $('lStatus').textContent=code?(mine>=MAXP?L('Oda dolu, kurucu başka oda açabilir.','The room is full.'):`${big?L('Büyük harita odası','Big map room'):kara?L('Kara Savaşı odası','Land War room'):duel?L('1v1 odası','1v1 room'):L('4 kişilik oda','4-player room')} · ${L(...TODN[code?tod:(list[0]&&list[0].tod)||tod])} · ${L('Oyuncular','Players')}: ${n}/${MAXP} · ${host?(n>=MAXP||big?L('Herkes geldi: Maçı başlat’a bas.','Everyone is in: press Start.'):L(`${MAXP} kişi olunca Maçı başlat çıkar.`,`Start appears when ${MAXP} are in.`)):L('Oda kurucusunun başlatmasını bekle.','Wait for the host to start.')}`):`${big?'':L(...TODN[tod])+' · '}${L('Rakip aranıyor…','Looking for opponents…')} ${n}/${MAXP} · ${big?'':L(`${MAXP} kişi olunca maç başlar`,`starts when ${MAXP} are in`)}`;
   $('lStart').hidden=!(code&&host&&list.length>=(big?2:MAXP));
 }
 function tryAuto(){
@@ -90,7 +90,7 @@ async function enter(m){
   onlineAt(m.tutorial?'egitim':'oyun');
   window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:false,diff:m.diff==null?1:m.diff|0,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null,tod:TODN[m.tod]?m.tod:'gun'};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261223a');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261224a');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){
@@ -98,7 +98,7 @@ function join(name){
   try{localStorage.setItem('cephe_name',nick())}catch(e){}
   $('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;
   joinedAt=Date.now();
-  ch=sb.channel('cephe-'+name+'-s81',{config:{broadcast:{self:false},presence:{key:id}}});
+  ch=sb.channel('cephe-'+name+'-s82',{config:{broadcast:{self:false},presence:{key:id}}});
   ch.on('presence',{event:'sync'},draw).on('broadcast',{event:'go'},({payload})=>enter(payload||{}));
   ch.subscribe(s=>{
     if(s==='SUBSCRIBED')ch.track({name:nick(),t:joinedAt,host,duel,big,kara,tod});
@@ -119,7 +119,8 @@ function openRoom(c,asHost){
   $('lShare').hidden=!host;$('lCodeV').textContent=code;
   join('kod-'+code.toLowerCase());
 }
-$('lPlay').onclick=()=>join(big?'meydan-genel':kara?'kara-genel':duel?'teke-genel':'genel');
+// day players meet day players, evening evening, night night: each time of day has its own queue
+$('lPlay').onclick=()=>join((big?'meydan-genel':kara?'kara-genel':duel?'teke-genel':'genel')+(big?'':'-'+tod));
 const DIFFS=[['🌱','Acemi Er','Rookie','Yavaş düşünür, az saldırır. Öğrenmek için.','Slow and gentle. For learning.'],['⚔️','Yüzbaşı','Captain','Dengeli bir rakip.','A fair fight.'],['🔥','General','General','Hızlı, zengin, seni hedef alır.','Quick, rich, and comes for you.'],['💀','Mareşal','Marshal','En zorlayıcı: hepsi birleşip sana saldırır.','The hardest: they team up against you.']];
 let diff=1;try{const v=+localStorage.getItem('cephe_zorluk');if(v>=0&&v<=3)diff=v}catch(e){}
 function diffPick(){const box=$('lDiff');box.textContent='';const h=document.createElement('p');h.className='sub';h.textContent=L('Zorluk seç','Pick a difficulty');box.append(h);
