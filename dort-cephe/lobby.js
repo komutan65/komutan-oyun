@@ -90,7 +90,7 @@ async function enter(m){
   onlineAt(m.tutorial?'egitim':'oyun');
   window.ARENA={seat,id,room:String(m.room),players:m.players,sb,duel:!!m.duel,tutorial:!!m.tutorial,big:!!m.big,kara:false,diff:m.diff==null?1:m.diff|0,seed:m.seed>>>0,t0:+m.t0||0,rejoin:m.rejoin||null,tod:TODN[m.tod]?m.tod:'gun'};
   $('lStatus').textContent=L('Harita hazırlanıyor…','Preparing the map…');
-  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261224b');$('lobby').hidden=true}}
+  try{if(m.big){$('lobby').hidden=true;await import('./meydan/oyun.js?v=20261217a')}else{await import('./oyun.js?v=20261224c');$('lobby').hidden=true}}
   catch(e){console.error(e);err(L('Oyun yüklenemedi. Sayfayı yenile.','The game failed to load. Refresh the page.'))}
 }
 function join(name){
@@ -98,7 +98,7 @@ function join(name){
   try{localStorage.setItem('cephe_name',nick())}catch(e){}
   $('lHome').hidden=true;$('lMode').hidden=true;$('lQueue').hidden=false;
   joinedAt=Date.now();
-  ch=sb.channel('cephe-'+name+'-s83',{config:{broadcast:{self:false},presence:{key:id}}});
+  ch=sb.channel('cephe-'+name+'-s84',{config:{broadcast:{self:false},presence:{key:id}}});
   ch.on('presence',{event:'sync'},draw).on('broadcast',{event:'go'},({payload})=>enter(payload||{}));
   ch.subscribe(s=>{
     if(s==='SUBSCRIBED')ch.track({name:nick(),t:joinedAt,host,duel,big,kara,tod});
